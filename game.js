@@ -1,207 +1,14 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Rivals 3D</title>
-<meta name="claude:search" content="An isometric 3D arcade racing game in the style of 1990s Amiga AGA racers. Drivers slide chunky low-resolution 3D cars around single-screen circuits with trees, checkpoint flags and oil spills, against friends or CPU rivals. Includes car and colour choice, lap records, a ghost car and a track editor.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
-<style>
-/* VOICE: loud 90s Amiga racer, arcade confidence
-IDEA: an AGA game running inside a chunky cabinet with a control deck
-PICTURE: the whole circuit in isometric 3D on one screen, cars sliding round it
-COLOUR and TYPE: midnight cabinet, grass green, kerb red, CRT yellow; Press Start 2P + VT323
-LAYOUT: modest title, screen, live standings strip, setup deck, key chart */
-:root{color-scheme:dark;--bg:#0b0e1c;--cab:#181d38;--rim:#2a3160;--ink:#eef0fb;--mute:#9aa2c9;--acc:#ffd23f;--hot:#ff4d3a;--px:"Press Start 2P",monospace;--vt:"VT323",ui-monospace,monospace}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg) repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 2px,transparent 2px 4px);color:var(--ink);font:21px/1.3 var(--vt);overflow-x:clip}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
-
-<style>
-.top{max-width:var(--maxw,1240px);margin:0 auto;padding:22px max(3vw,14px) 12px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 24px}
-.top h1{margin:0;font:clamp(18px,3.6vw,32px)/1.1 var(--px);color:var(--acc);text-shadow:3px 3px 0 var(--hot),6px 6px 0 #000}
-.top p{margin:6px 0 0;color:var(--mute);max-width:60ch}
-.disp{flex-basis:100%;order:3}
-.dseg{display:flex;flex-wrap:wrap;gap:6px}
-.dseg button{min-height:40px;padding:4px 12px;border-radius:8px;border:2px solid var(--rim);background:#0f1329}
-.dseg button[aria-pressed=true]{background:var(--acc);color:#1a1300;border-color:#000}
-.shell:fullscreen{border:0;border-radius:0;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg)}
-.shell:fullscreen .screen,.shell:fullscreen .dash{width:min(100%,calc((100vh - 96px)*1.5))}
-.shell:-webkit-full-screen{border:0;border-radius:0;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg)}
-.shell:-webkit-full-screen .screen,.shell:-webkit-full-screen .dash{width:min(100%,calc((100vh - 96px)*1.5))}
-.mute{background:var(--cab);border:2px solid var(--rim);border-radius:8px;padding:8px 14px;min-height:44px}
-</style>
-<header class="top">
- <div><h1>DRIFT RIVALS 3D</h1><p>Isometric, tyre-smoking racing in the spirit of the old Amiga AGA classics. One keyboard, two drivers, up to four CPU rivals.</p></div>
- <div class="disp"><span class="lbl">DISPLAY</span><div class="dseg" id="dseg"><button data-s="0">1200 px</button><button data-s="1">1600 px</button><button data-s="2">1920 px</button><button data-s="3" title="Key R cycles sizes">Fit window</button><button id="fsBtn" title="Key F">Full screen</button></div><small class="hint" id="fsNote" hidden>Full screen isn't allowed in this view. Open the game in its own tab, or use Fit window.</small></div>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mute" id="keysBtn" aria-expanded="false" aria-controls="keys">Show controls</button><button class="mute" id="viewBtn" aria-pressed="true" title="Switch Switch view: isometric 3D, Follow camera, flat 2D (key 3)">View: 3D</button><button class="mute" id="mute" aria-pressed="false">Sound: on</button></div>
-</header>
-
-<style>
-.cab{max-width:var(--maxw,1240px);margin:0 auto;padding:0 max(3vw,14px)}
-.shell{background:linear-gradient(180deg,#20264a,var(--cab));border:2px solid var(--rim);border-radius:18px;padding:clamp(8px,1.4vw,16px);box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.08)}
-.screen{position:relative;aspect-ratio:3/2;border-radius:10px;overflow:hidden;background:#2e6b2c;box-shadow:0 0 0 3px #05060c,0 0 30px rgba(120,255,120,.08) inset}
-.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.screen canvas#gl{image-rendering:pixelated;image-rendering:crisp-edges}
-.res{position:absolute;inset:0;display:none;place-items:center;background:rgba(6,8,18,.72);overflow:auto;padding:12px}
-.res.on{display:grid}
-.card{background:#141933;border:3px solid var(--acc);border-radius:10px;padding:clamp(12px,2.4vw,26px);width:min(560px,100%);box-shadow:8px 8px 0 #000}
-.card h2{margin:0 0 10px;font:clamp(13px,2.2vw,20px)/1.2 var(--px);color:var(--acc)}
-.card ol{margin:0;padding:0;list-style:none}
-.card li{display:grid;grid-template-columns:2.2em 14px 1fr auto;gap:10px;align-items:center;padding:3px 0;border-bottom:1px dashed #2b335e}
-.card li i{width:14px;height:14px;border-radius:3px}
-.card li .t{white-space:nowrap;color:var(--mute)}
-.card li.me .n{color:var(--acc)}
-.card .note{color:#7fffa0;margin:10px 0 0}
-.card li.none{display:block;color:var(--mute);border:0}
-.kt{width:100%;border-collapse:collapse}.kt th{font:10px var(--px);color:var(--mute);text-align:left;padding:4px 6px}.kt td{padding:4px 6px}
-.kt td:first-child{color:var(--ink);white-space:nowrap}
-.kt button{width:100%;min-height:44px;border-radius:8px;border:2px solid var(--rim);background:#0f1329;font:22px var(--vt);color:var(--acc)}
-.kt button.wait{background:var(--acc);color:#1a1300;border-color:#000;animation:kblink .8s steps(2) infinite}
-@keyframes kblink{50%{opacity:.55}}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.tabs button{min-height:40px;padding:4px 10px;border-radius:8px;border:2px solid var(--rim);background:#0f1329}
-.tabs button[aria-selected=true]{background:var(--acc);color:#1a1300;border-color:#000}
-.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-.b{min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--rim);background:#232a52}
-.b.p{background:var(--acc);color:#1a1300;border-color:#000;box-shadow:3px 3px 0 #000;font-family:var(--px);font-size:12px}
-.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:4px 18px;margin-top:10px;min-height:34px;padding:8px 12px;background:#0a0d1d;border-radius:8px;border:2px solid #05060c}
-.dash .row span{overflow:hidden;text-overflow:ellipsis}
-.dash .row{display:grid;grid-template-columns:1.4em 12px minmax(0,1fr) auto auto;gap:8px;align-items:center;white-space:nowrap}
-.dash .row i{width:12px;height:12px;border-radius:2px}
-.dash .row.me{color:var(--acc)}
-.dash .row span:last-child{color:var(--mute)}
-.dash .msg{grid-column:1/-1;color:var(--mute)}
-.touch{display:none;gap:8px;margin-top:10px}
-@media (pointer:coarse){.touch{display:grid;grid-template-columns:1fr 1fr 1fr 1fr}}
-.touch button{min-height:64px;border-radius:12px;border:2px solid var(--rim);background:#232a52;font-family:var(--px);font-size:11px;touch-action:none;user-select:none;-webkit-user-select:none}
-.touch button.g{background:#2f7d3a}.touch button.k{background:#7d2f2f}
-</style>
-<main class="cab">
- <div class="shell">
-  <div class="screen">
-   <canvas id="gl" width="800" height="533" aria-hidden="true"></canvas>
-   <canvas id="cv" width="1200" height="800" aria-label="Race track"></canvas>
-   <div class="res" id="res"><div class="card">
-    <h2 id="resT">RESULTS</h2><ol id="resL"></ol><p class="note" id="resN"></p>
-    <div class="btns"><button class="b p" id="again">RACE AGAIN</button><button class="b" id="back">Change setup</button><button class="b" id="resRec">Fastest laps</button></div>
-   </div></div>
-   <div class="res" id="keycfg" role="dialog" aria-label="Keyboard controls"><div class="card">
-    <h2>KEYBOARD</h2>
-    <table class="kt"><thead><tr><th></th><th>Player 1</th><th>Player 2</th></tr></thead><tbody id="ktb"></tbody></table>
-    <p class="note" id="kcN"></p>
-    <div class="btns"><button class="b p" id="kcDone">DONE</button><button class="b" id="kcReset">Reset to defaults</button></div>
-   </div></div>
-   <div class="res" id="recs" role="dialog" aria-label="Fastest laps"><div class="card">
-    <h2>FASTEST LAPS</h2>
-    <div class="tabs" id="recTabs"></div>
-    <ol id="recL"></ol><p class="note" id="recN"></p>
-    <div class="btns"><button class="b p" id="recClose">CLOSE</button><button class="b" id="recClr">Clear this track</button></div>
-   </div></div>
-  </div>
-  <div class="dash" id="dash" aria-live="off"></div>
-  <div class="touch" id="touch">
-   <button data-t="2" aria-label="Steer left">◀</button><button data-t="3" aria-label="Steer right">▶</button>
-   <button data-t="1" class="k">BRAKE</button><button data-t="0" class="g">GAS</button>
-  </div>
- </div>
-</main>
-
-<style>
-.deck{max-width:var(--maxw,1240px);margin:18px auto 0;padding:0 max(3vw,14px)}
-.deckin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px 22px;align-items:end;background:var(--cab);border:2px solid var(--rim);border-radius:14px;padding:18px}
-.deckin.lock{opacity:.45;pointer-events:none}
-.lbl{display:block;font:10px/1.4 var(--px);color:var(--mute);margin-bottom:8px}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{min-height:44px;min-width:44px;padding:6px 12px;border-radius:8px;border:2px solid var(--rim);background:#0f1329}
-.seg button[aria-pressed=true]{background:var(--acc);color:#1a1300;border-color:#000;box-shadow:2px 2px 0 #000}
-.go{min-height:56px;border-radius:10px;border:3px solid #000;background:var(--hot);color:#fff;font:14px var(--px);box-shadow:4px 4px 0 #000;text-shadow:2px 2px 0 #000}
-.go:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
-.wide{grid-column:span 2}
-[hidden]{display:none!important}
-.paint{margin-top:12px}
-.swatch{align-items:center}
-.swatch button{width:44px;min-width:44px;padding:0;background:var(--sw)!important;border:3px solid #000!important;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
-.swatch button.orig{width:auto;padding:6px 12px;background:#0f1329!important;border:2px solid var(--rim)!important;box-shadow:none}
-.swatch button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
-.swatch button.orig[aria-pressed=true]{background:var(--acc)!important;color:#1a1300;border-color:#000!important}
-.nm{display:block;margin-bottom:12px}
-.nm input{width:min(100%,260px);min-height:44px;font:22px var(--vt);background:#0f1329;color:var(--acc);border:2px solid var(--rim);border-radius:8px;padding:4px 12px;text-transform:uppercase}
-.nm input::placeholder{color:#59608a}
-.nm input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.cars button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;min-width:76px}
-.cars img{width:60px;height:36px;image-rendering:pixelated;display:block}
-.cust{display:flex;align-items:center;gap:10px;margin-top:8px;color:var(--mute)}.cust[hidden]{display:none}
-.cust input{width:5em;min-height:44px;font:20px var(--vt);background:#0f1329;color:var(--ink);border:2px solid var(--rim);border-radius:8px;padding:4px 10px}
-.cust input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.seg button:disabled{opacity:.35;cursor:not-allowed}
-.hint{display:block;margin-top:6px;color:var(--mute);font-size:18px}
-@media(max-width:600px){.wide{grid-column:auto}}
-</style>
-<section class="deck" id="setupSec" aria-label="Race setup">
- <div class="deckin" id="deck">
-  <div><span class="lbl">DRIVERS</span><div class="seg" data-k="p"><button data-v="1">1 player</button><button data-v="2">2 players</button></div></div>
-  <div><span class="lbl">CPU RIVALS</span><div class="seg" data-k="cpu"><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
-  <div><span class="lbl">LAPS</span><div class="seg" data-k="lapsSel"><button data-v="5">5</button><button data-v="10">10</button><button data-v="0">Custom</button></div><label class="cust" id="custW" hidden>Number of laps <input id="lapsIn" type="number" min="1" max="99" inputmode="numeric"></label></div>
-  <div><span class="lbl">CPU SKILL</span><div class="seg" data-k="skill"><button data-v="0">Easy</button><button data-v="1">Normal</button><button data-v="2">Hard</button></div></div>
-  <div class="wide"><label class="nm"><span class="lbl">P1 NAME</span><input id="name1" maxlength="12" placeholder="PLAYER 1" autocomplete="off" spellcheck="false"></label><span class="lbl">P1 CAR</span><div class="seg cars" data-k="look1"><button data-v="0"><img alt="" width="60" height="36"><span>R4</span></button><button data-v="1"><img alt="" width="60" height="36"><span>R5</span></button><button data-v="2"><img alt="" width="60" height="36"><span>M3</span></button><button data-v="3"><img alt="" width="60" height="36"><span>Bunta</span></button><button data-v="4"><img alt="" width="60" height="36"><span>Kart</span></button></div><div class="paint"><span class="lbl">P1 COLOUR</span><div class="seg swatch" data-k="col1"><button data-v="-1" class="orig">Original</button><button data-v="0" title="White" aria-label="White" style="--sw:#f2f2f0"></button><button data-v="1" title="Silver" aria-label="Silver" style="--sw:#9aa0a6"></button><button data-v="2" title="Black" aria-label="Black" style="--sw:#1d1f23"></button><button data-v="3" title="Red" aria-label="Red" style="--sw:#d32b22"></button><button data-v="4" title="Orange" aria-label="Orange" style="--sw:#f07a1a"></button><button data-v="5" title="Yellow" aria-label="Yellow" style="--sw:#f2c230"></button><button data-v="6" title="Green" aria-label="Green" style="--sw:#2fa84f"></button><button data-v="7" title="Blue" aria-label="Blue" style="--sw:#2f6fd8"></button></div></div></div>
-  <div class="wide" id="p2car"><label class="nm"><span class="lbl">P2 NAME</span><input id="name2" maxlength="12" placeholder="PLAYER 2" autocomplete="off" spellcheck="false"></label><span class="lbl">P2 CAR</span><div class="seg cars" data-k="look2"><button data-v="0"><img alt="" width="60" height="36"><span>R4</span></button><button data-v="1"><img alt="" width="60" height="36"><span>R5</span></button><button data-v="2"><img alt="" width="60" height="36"><span>M3</span></button><button data-v="3"><img alt="" width="60" height="36"><span>Bunta</span></button><button data-v="4"><img alt="" width="60" height="36"><span>Kart</span></button></div><div class="paint"><span class="lbl">P2 COLOUR</span><div class="seg swatch" data-k="col2"><button data-v="-1" class="orig">Original</button><button data-v="0" title="White" aria-label="White" style="--sw:#f2f2f0"></button><button data-v="1" title="Silver" aria-label="Silver" style="--sw:#9aa0a6"></button><button data-v="2" title="Black" aria-label="Black" style="--sw:#1d1f23"></button><button data-v="3" title="Red" aria-label="Red" style="--sw:#d32b22"></button><button data-v="4" title="Orange" aria-label="Orange" style="--sw:#f07a1a"></button><button data-v="5" title="Yellow" aria-label="Yellow" style="--sw:#f2c230"></button><button data-v="6" title="Green" aria-label="Green" style="--sw:#2fa84f"></button><button data-v="7" title="Blue" aria-label="Blue" style="--sw:#2f6fd8"></button></div></div></div>
-  <div><span class="lbl">CHECKPOINT RINGS</span><div class="seg" data-k="cpRings"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
-  <div><span class="lbl">TYRE SOUNDS</span><div class="seg" data-k="skidSnd"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
-  <div><span class="lbl">OIL SPILLS</span><div class="seg" data-k="oil"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
-  <div class="wide"><span class="lbl">CIRCUIT</span><div class="seg" data-k="track"></div></div>
-  <div id="gGrp"><span class="lbl">GHOST CAR</span><div class="seg" data-k="ghost"><button data-v="1">On</button><button data-v="0">Off</button></div><small class="hint" id="gNote"></small></div>
-  <div><span class="lbl">KEYBOARD</span><button class="b" id="kcBtn" style="width:100%">Configure keys</button></div>
-  <div><span class="lbl">RECORDS</span><button class="b" id="recBtn" style="width:100%">Fastest laps</button></div>
-  <div><span class="lbl">TRACK EDITOR</span><button class="b" id="edBtn" style="width:100%">Build / edit tracks</button></div>
-  <button class="go" id="go">START RACE</button>
- </div>
-</section>
-
-<style>
-.edrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.edmsg{margin:0;padding:10px 14px;border-radius:8px;background:#0f1329;border:2px solid var(--rim);color:#7fffa0}
-.edmsg.warn{color:#ffb4a8;border-color:#7d2f2f}
-#edCode{flex:1 1 220px;min-height:44px;font:18px var(--vt);background:#0f1329;color:var(--ink);border:2px solid var(--rim);border-radius:8px;padding:4px 10px}
-#edTool button{min-height:44px}
-</style>
-<section class="deck" id="editor" aria-label="Track editor" hidden>
- <div class="deckin">
-  <div class="wide"><label class="nm"><span class="lbl">TRACK NAME</span><input id="edName" maxlength="20" autocomplete="off" spellcheck="false"></label></div>
-  <div><span class="lbl">TOOL</span><div class="tabs" id="edTool"><button data-m="pt" aria-selected="true">Points</button><button data-m="oil" aria-selected="false">Oil spots</button></div></div>
-  <div><span class="lbl">MAP SIZE</span><div class="tabs" id="edSize"><button data-z="1" aria-selected="true">Normal</button><button data-z="1.5" aria-selected="false">Large 1.5×</button><button data-z="2" aria-selected="false">Huge 2×</button></div></div>
-  <div class="wide"><span class="lbl">CHECK</span><p class="edmsg" id="edMsg" aria-live="polite"></p></div>
-  <div class="wide"><span class="lbl">SHAPE</span><div class="edrow"><button class="b" id="edDel">Delete point</button><button class="b" id="edStart">Move start line</button><button class="b" id="edRev">Reverse direction</button><button class="b" id="edUndo">Undo</button></div></div>
-  <div class="wide"><span class="lbl">START FROM</span><div class="edrow"><button class="b" id="edNew">New blank oval</button><button class="b" id="edDup">Copy of selected circuit</button></div></div>
-  <div class="wide"><span class="lbl">SHARE</span><div class="edrow"><button class="b" id="edCopy">Copy track code</button><input id="edCode" placeholder="Paste a track code here" autocomplete="off" spellcheck="false"><button class="b" id="edImport">Load code</button></div></div>
-  <div class="wide"><span class="lbl">SAVE</span><div class="edrow"><button class="go" id="edRace">SAVE &amp; RACE</button><button class="b" id="edSave">Save</button><button class="b" id="edClose">Close editor</button><button class="b" id="edDelTrack">Delete this track</button></div></div>
- </div>
-</section>
-
-<style>
-.keys[hidden]{display:none}.keys{max-width:var(--maxw,1240px);margin:18px auto 40px;padding:0 max(3vw,14px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
-.k{background:#10142a;border:2px solid #1f2547;border-radius:12px;padding:14px 16px}
-.k h3{margin:0 0 8px;font:11px var(--px);color:var(--acc)}
-.k p{margin:4px 0;color:var(--mute)}
-kbd{display:inline-block;min-width:1.7em;text-align:center;padding:0 6px;margin:1px;border-radius:5px;background:#e9e6d8;color:#111;border-bottom:3px solid #9a978a;font:18px var(--vt)}
-</style>
-<section class="keys" id="keys" aria-label="Controls" hidden>
- <div class="k"><h3>PLAYER 1</h3><div id="kh1"></div></div>
- <div class="k"><h3>PLAYER 2</h3><div id="kh2"></div></div>
- <div class="k"><h3>RACE KEYS</h3><p><kbd>Enter</kbd> start <kbd>P</kbd>/<kbd>Esc</kbd> pause <kbd>Q</kbd> quit (paused)</p><p><kbd>M</kbd> mute <kbd>3</kbd> view: 3D / Follow / 2D <kbd>R</kbd> display size <kbd>F</kbd> full screen <kbd>H</kbd> show/hide controls. Lift off before corners — and steer clear of the oil (or switch it off in the setup).</p><p>Drive between the blue flags in every corner, or that lap won't count.</p><p>Track editor (shown top-down): pick a map size (Normal, Large or Huge, the view zooms out to fit), click to add points, drag to move them, select one and press <kbd>Del</kbd> to remove it, <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo.</p><p>Ghost car: set CPU rivals to 0 and switch it on to race your fastest lap on that track.</p></div>
-</section>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
 {
 const W=1200,H=800,HW=56,STEP=8;
 /* W,H = screen units. WW,WH = this track's world size (map size 1x, 1.5x or 2x); Z = screen units per world unit. */
-let WW=W,WH=H,WS=1,Z=1;
+let WW=W,WH=H,WS=1,Z=1,BR=1;
+/* 2D view camera: on maps bigger than the screen the 2D view stays at normal scale and scrolls (V2 = top-left corner in world units). */
+const V2={ox:0,oy:0,init:0};
 const $=s=>document.querySelector(s);
 const cv=$('#cv'),cx=cv.getContext('2d');let R=1;
 const bg=document.createElement('canvas');bg.width=W;bg.height=H;
 const skid=document.createElement('canvas');skid.width=W;skid.height=H;const sk=skid.getContext('2d');
+const MINI=document.createElement('canvas');MINI.width=240;MINI.height=160;
 /* 3D ground: the painted track without trees/flags (gbase), plus skid marks, composited into gcan for the texture. */
 const gbase=document.createElement('canvas');gbase.width=W;gbase.height=H;const gb=gbase.getContext('2d');
 const gcan=document.createElement('canvas');gcan.width=W;gcan.height=H;const gc=gcan.getContext('2d');
@@ -214,7 +21,8 @@ const TRACKS=[
  {name:'Zoom',ctrl:[[250,114],[566,109],[1047,116],[1069,137],[1093,152],[1098,214],[1098,345],[941,381],[826,300],[734,429],[793,496],[879,578],[628,698],[260,600],[187,607],[97,688],[91,282],[129,169]],oil:[]},
  {name:'N8',ctrl:[[564,386],[354,208],[568,89],[810,198],[602,361],[354,552],[585,701],[809,556]],oil:[]},
  {name:'D#aster',ctrl:[[107,394],[124,107],[366,108],[583,116],[526,413],[725,420],[791,119],[1079,106],[1092,202],[927,292],[1103,454],[1027,686],[594,630],[204,673],[340,338]],oilXY:[[550,368],[1016,259],[296,656]]},
- {name:'Cactus',ctrl:[[443,421],[457,131],[576,86],[685,133],[709,456],[788,531],[918,425],[1003,405],[1095,439],[1091,672],[918,707],[556,706],[198,703],[100,639],[109,408],[265,413],[367,524]],oil:[]}
+ {name:'Cactus',ctrl:[[443,421],[457,131],[576,86],[685,133],[709,456],[788,531],[918,425],[1003,405],[1095,439],[1091,672],[918,707],[556,706],[198,703],[100,639],[109,408],[265,413],[367,524]],oil:[]},
+ {name:'Long way home',size:2,ctrl:[[1696,1482],[1826,1201],[2186,1443],[2060,800],[2197,554],[2017,205],[1755,196],[1698,574],[779,202],[396,205],[229,600],[658,493],[548,889],[123,1012],[308,1410],[1155,1130]],oil:[]}
 ];
 const DEFKEYS={p1:{gas:'ArrowUp',brake:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'},p2:{gas:'KeyW',brake:'KeyS',left:'KeyA',right:'KeyD'}};
 const cfg={kb:JSON.parse(JSON.stringify(DEFKEYS)),col1:-1,col2:-1,cpRings:1,skidSnd:1,name1:'',name2:'',size:0,look1:1,look2:2,p:1,cpu:3,laps:5,lapsSel:5,lapsC:20,track:0,skill:1,oil:1,ghost:1,view:1};
@@ -274,13 +82,15 @@ function build(tr,sd,forceOil){
  {const K=AN.map((_,i)=>Math.abs(wrap(AN[(i+6)%N]-AN[(i-6+N)%N])));GATES=[];
   for(let i=0;i<N;i++){if(K[i]<.45)continue;let mx=true;for(let j=-14;j<=14;j++){const v=K[(i+j+N)%N];if(v>K[i]||(v===K[i]&&j<0))mx=false}
    if(mx&&GATES.every(g=>Math.min(Math.abs(g-i),N-Math.abs(g-i))>25))GATES.push(i)}GATES.sort((a,b)=>a-b)}
- curSeed=sd;paint(sd);sk.setTransform(R*Z,0,0,R*Z,0,0);sk.clearRect(0,0,WW,WH);gDirty=true;
+ curSeed=sd;V2.init=0;sizeWorld();paint(sd);sk.setTransform(BR,0,0,BR,0,0);sk.clearRect(0,0,WW,WH);gDirty=true;
 }
 const segX=(ax,ay,bx,by,cx_,cy_,dx,dy)=>{const o=(px,py,qx,qy,rx,ry)=>Math.sign((qx-px)*(ry-py)-(qy-py)*(rx-px));const a=o(ax,ay,bx,by,cx_,cy_),b=o(ax,ay,bx,by,dx,dy),c=o(cx_,cy_,dx,dy,ax,ay),d=o(cx_,cy_,dx,dy,bx,by);return a!==b&&c!==d};
 function near(x,y){let bi=0,bd=1e12;for(let i=0;i<N;i++){const dx=S[i][0]-x,dy=S[i][1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i}}return{i:bi,d:Math.sqrt(bd)}}
 function local(c){let bi=c.idx,bd=1e12;for(let j=-20;j<=20;j++){const i=(c.idx+j+N)%N,dx=S[i][0]-c.x,dy=S[i][1]-c.y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i}}return bi}
 function slot(k){const row=k>>1,side=k%2?1:-1,i=((N-4-row*7-(k%2)*3)%N+N)%N,a=AN[i];return{i,a,x:S[i][0]-Math.sin(a)*side*22,y:S[i][1]+Math.cos(a)*side*22}}
 
+/* Track and skid canvases: R pixels per world unit, capped at ~4 MP so big maps stay fast to draw every frame. */
+function sizeWorld(){BR=Math.min(R,Math.sqrt(4.2e6/(WW*WH)));const w=Math.round(WW*BR),h=Math.round(WH*BR);if(bg.width!==w||bg.height!==h){bg.width=w;bg.height=h}if(skid.width!==w||skid.height!==h){skid.width=w;skid.height=h}}
 function paintBase(g){
  const pat=(base,cols,n)=>{const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');q.fillStyle=base;q.fillRect(0,0,64,64);for(let i=0;i<n;i++){q.fillStyle=cols[i%cols.length];q.fillRect(rnd()*64|0,rnd()*64|0,2,2)}return g.createPattern(c,'repeat')};
  const grass=pat('#3c8a3a',['#357c33','#46993f','#2f6f2d'],420),sand=pat('#cdb47c',['#bba066','#dcc592'],300),tar=pat('#4a4d55',['#42454c','#555862','#3c3f45'],520);
@@ -298,11 +108,12 @@ function paintBase(g){
  for(const o of OIL){const r=g.createRadialGradient(o.x,o.y,2,o.x,o.y,o.r);r.addColorStop(0,'rgba(8,8,12,.95)');r.addColorStop(.7,'rgba(22,18,34,.85)');r.addColorStop(1,'rgba(22,18,34,0)');g.fillStyle=r;g.beginPath();g.ellipse(o.x,o.y,o.r,o.r*.75,o.x,0,7);g.fill();g.strokeStyle='rgba(150,100,230,.4)';g.beginPath();g.ellipse(o.x+3,o.y-2,o.r*.5,o.r*.28,o.y,0,7);g.stroke()}
 }
 function paint(sd){
- seed=sd;const g=bg.getContext('2d');g.setTransform(R*Z,0,0,R*Z,0,0);paintBase(g);TREES=[];
+ seed=sd;const g=bg.getContext('2d');g.setTransform(BR,0,0,BR,0,0);paintBase(g);TREES=[];
  for(let k=0;k<300*WS*WS;k++){const x=16+rnd()*(WW-32),y=16+rnd()*(WH-32),r=9+rnd()*11;if(near(x,y).d<HW+46+r)continue;TREES.push([x,y,r]);
   g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.arc(x+5,y+6,r,0,7);g.fill();g.fillStyle='#22592a';g.beginPath();g.arc(x,y,r,0,7);g.fill();
   g.fillStyle='#2f7a33';g.beginPath();g.arc(x-r*.25,y-r*.25,r*.66,0,7);g.fill();g.fillStyle='rgba(255,255,255,.09)';g.beginPath();g.arc(x-r*.4,y-r*.4,r*.3,0,7);g.fill()}
  flags(g);gateOK();gDirty=true;sceneDirty=true;
+ {const m=MINI.getContext('2d');m.clearRect(0,0,240,160);m.drawImage(bg,0,0,240,160)}
 }
 /* 3D ground texture: the same painted circuit at one texel per world unit, without the flat trees and flags. */
 function paintGround(){if(gbase.width!==WW||gbase.height!==WH){gbase.width=gcan.width=WW;gbase.height=gcan.height=WH;if(gTex)gTex.dispose()}
@@ -659,15 +470,25 @@ function render3D(){
 ON3D=init3D();if(!ON3D)$('#gl').style.display='none';
 
 /* A label at a world position, drawn at normal screen size whatever the map's zoom. */
-function wtxt(s,x,y,dy,size,col){cx.save();cx.setTransform(R,0,0,R,0,0);txt(s,x*Z,y*Z-dy,size,col);cx.restore()}
+function wtxt(s,x,y,dy,size,col){cx.save();cx.setTransform(R,0,0,R,0,0);txt(s,x-V2.ox,y-V2.oy-dy,size,col);cx.restore()}
+function cam2D(){if(WS===1){V2.ox=V2.oy=0;return}
+ const hs=cars.filter(c=>c.human),t=hs.length?hs:cars.slice(0,1);if(!t.length)return;let x=0,y=0;for(const c of t){x+=c.x;y+=c.y}x/=t.length;y/=t.length;
+ const tx=clamp(x-W/2,0,WW-W),ty=clamp(y-H/2,0,WH-H);if(!V2.init){V2.ox=tx;V2.oy=ty;V2.init=1}else{V2.ox+=(tx-V2.ox)*.15;V2.oy+=(ty-V2.oy)*.15}}
+/* On a scrolling 2D map: arrows at the screen edge for players out of view, and a corner map with every car. */
+function extras2D(){if(WS===1)return;
+ for(const c of cars)if(c.human){const x=c.x-V2.ox,y=c.y-V2.oy;if(x>=0&&x<=W&&y>=0&&y<=H)continue;const ex=clamp(x,26,W-26),ey=clamp(y,64,H-26),col=c.human===1?'#ff6a5a':'#5aa0ff';
+  cx.save();cx.translate(ex,ey);cx.rotate(Math.atan2(y-ey,x-ex));cx.fillStyle=col;cx.strokeStyle='#000';cx.lineWidth=2;cx.beginPath();cx.moveTo(15,0);cx.lineTo(-8,-11);cx.lineTo(-8,11);cx.closePath();cx.fill();cx.stroke();cx.restore();txt('P'+c.human,ex,ey-18,10,col)}
+ const mw=192,mh=128,mx=W-mw-12,my=H-mh-12,k=mw/WW;cx.globalAlpha=.88;cx.drawImage(MINI,mx,my,mw,mh);cx.globalAlpha=1;cx.strokeStyle='#000';cx.lineWidth=3;cx.strokeRect(mx,my,mw,mh);
+ cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.5;cx.strokeRect(mx+V2.ox*k,my+V2.oy*k,W*k,H*k);
+ for(const c of cars){cx.fillStyle=c.col;cx.beginPath();cx.arc(mx+c.x*k,my+c.y*k,c.human?4:3,0,7);cx.fill();if(c.human){cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke()}}}
 function txt(s,x,y,size,col,align){cx.font=size+'px "Press Start 2P",monospace';cx.textAlign=align||'center';cx.lineWidth=Math.max(3,size/4);cx.strokeStyle='#000';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y)}
 function render(){
  if(state==='edit'){renderEdit();return}
- if(ON3D&&cfg.view)render3D();else render2D();
+ if(ON3D&&cfg.view)render3D();else{render2D();cx.setTransform(R,0,0,R,0,0);extras2D()}
  cx.setTransform(R,0,0,R,0,0);hudOverlay()}
 /* Flat top-down drawing, kept as a fallback for browsers without WebGL. */
 function render2D(){
- cx.setTransform(R,0,0,R,0,0);cx.drawImage(bg,0,0,W,H);cx.drawImage(skid,0,0,W,H);cx.setTransform(R*Z,0,0,R*Z,0,0);
+ cam2D();cx.setTransform(R,0,0,R,0,0);{const sx=V2.ox*BR,sy=V2.oy*BR,sw=W*BR,sh=H*BR;cx.drawImage(bg,sx,sy,sw,sh,0,0,W,H);cx.drawImage(skid,sx,sy,sw,sh,0,0,W,H)}cx.setTransform(R,0,0,R,-V2.ox*R,-V2.oy*R);
  for(const p of parts){cx.globalAlpha=p.life*p.a;cx.fillStyle=p.col;cx.beginPath();cx.arc(p.x,p.y,p.r*(2.2-p.life),0,7);cx.fill()}cx.globalAlpha=1;
  if(FLAGPOS&&(state==='race'||state==='count')){const hs=cars.filter(c=>c.human);
   for(let q=0;q+1<FLAGPOS.length;q+=2){const g=FLAGPOS[q][0];
@@ -1015,9 +836,10 @@ function previews(){for(const im of document.querySelectorAll('.cars img')){cons
 previews();
 syncDeck();setup(true);hud();
 function setRes(){glSize();const w=cv.getBoundingClientRect().width*(window.devicePixelRatio||1);if(!w)return;const nR=Math.min(3,Math.max(1,Math.ceil(w/W*4)/4));if(nR===R)return;
- const old=document.createElement('canvas');old.width=skid.width;old.height=skid.height;old.getContext('2d').drawImage(skid,0,0);
- R=nR;cv.width=W*R;cv.height=H*R;bg.width=W*R;bg.height=H*R;skid.width=W*R;skid.height=H*R;sk.setTransform(R,0,0,R,0,0);sk.drawImage(old,0,0,W,H);sk.setTransform(R*Z,0,0,R*Z,0,0);
- paint(curSeed);for(const c of cars)c.spr=c.look>=0?lookSprite(c.look,0,c.paint):sprite(c.col);gSpr=null}
+ const old=document.createElement('canvas');if(Math.min(nR,Math.sqrt(4.2e6/(WW*WH)))!==BR){old.width=skid.width;old.height=skid.height;old.getContext('2d').drawImage(skid,0,0)}
+ R=nR;cv.width=W*R;cv.height=H*R;const oBR=BR;sizeWorld();
+ if(BR!==oBR){sk.setTransform(1,0,0,1,0,0);sk.clearRect(0,0,skid.width,skid.height);sk.drawImage(old,0,0,skid.width,skid.height);sk.setTransform(BR,0,0,BR,0,0);paint(curSeed)}
+ for(const c of cars)c.spr=c.look>=0?lookSprite(c.look,0,c.paint):sprite(c.col);gSpr=null}
 function sizeUI(){const sz=[1240,1640,1960][cfg.size];let mw=sz;
  if(cfg.size===3){const pad=Math.max(innerWidth*.03,14),dashH=($('#dash').offsetHeight||40)+14;mw=Math.min(innerWidth,Math.floor((innerHeight-dashH-56)*1.5)+2*pad+36)}
  document.documentElement.style.setProperty('--maxw',Math.max(480,mw)+'px');
@@ -1031,7 +853,7 @@ $('#fsBtn').addEventListener('click',fsGo);
 function fsT(){if(document.fullscreenElement||document.webkitFullscreenElement){const ex=document.exitFullscreen||document.webkitExitFullscreen;try{const p=ex.call(document);if(p&&p.catch)p.catch(()=>{})}catch(e){}}else fsGo()}
 function sizeT(){cfg.size=(cfg.size+1)%4;save();sizeUI();if(cfg.size===3)requestAnimationFrame(()=>$('.screen').scrollIntoView({block:'start',behavior:'smooth'}))}
 addEventListener('resize',()=>{if(cfg.size===3)sizeUI()});
-const resRO=new ResizeObserver(()=>requestAnimationFrame(setRes));resRO.observe(cv);
+let resT=0;const resRO=new ResizeObserver(()=>{clearTimeout(resT);resT=setTimeout(()=>requestAnimationFrame(setRes),120)});resRO.observe(cv);
 sizeUI();setRes();
 let last=performance.now(),accT=0,hudT=0;
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
@@ -1039,5 +861,3 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  render();engUpd();if((hudT+=dt)>.12){hudT=0;hud()}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 }
-</script>
-</body></html>
