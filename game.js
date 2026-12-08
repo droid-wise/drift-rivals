@@ -35,7 +35,7 @@ const savedIndex=(value,max,fallback)=>Number.isFinite(value)?Math.max(0,Math.mi
 cfg.look1=savedIndex(cfg.look1,4,1);
 cfg.look2=savedIndex(cfg.look2,4,2);
 cfg.skill=savedIndex(cfg.skill,2,1);
-cfg.size=savedIndex(cfg.size,3,0);
+delete cfg.size; /* Old saves held a fixed pixel width; the game now always fits the window. */
 const save=()=>{try{localStorage.setItem('slw94cfg',JSON.stringify(cfg))}catch(e){}};
 let CUSTOM=[];try{CUSTOM=JSON.parse(localStorage.getItem('slw94tracks')||'[]').filter(t=>t&&t.id&&Array.isArray(t.ctrl)&&t.ctrl.length>=4)}catch(e){}
 const saveTracks=()=>{try{localStorage.setItem('slw94tracks',JSON.stringify(CUSTOM))}catch(e){}};
@@ -225,14 +225,14 @@ addEventListener('keydown',e=>{if(kcCapture(e))return;const k=kn(e);if(!e.repeat
  if($('#recs').classList.contains('on')&&k==='Escape'){recClose();return}
  if($('#keycfg').classList.contains('on')){if(k==='Escape')kcClose();return}
  if(document.activeElement&&document.activeElement.tagName==='INPUT'&&k!=='Enter')return;
- if(state==='edit'){if((k==='Delete'||k==='Backspace')&&edSel>=0){e.preventDefault();edDelPt()}else if(k==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();edUndo()}else if(k==='m')mute();else if(k==='3')viewT();else if(k==='r')sizeT();else if(k==='f')fsT();else if(k==='h')keysT();return}
+ if(state==='edit'){if((k==='Delete'||k==='Backspace')&&edSel>=0){e.preventDefault();edDelPt()}else if(k==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();edUndo()}else if(k==='m')mute();else if(k==='3')viewT();else if(k==='f')fsT();else if(k==='h')keysT();return}
  if(state!=='menu'&&(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)||boundCodes().has(e.code)))e.preventDefault();
  keys.add(k);
  if(k==='Enter'&&(state==='menu'||state==='done')&&!e.repeat&&!(document.activeElement&&document.activeElement.tagName==='BUTTON')&&!$('#recs').classList.contains('on')&&!$('#keycfg').classList.contains('on')){e.preventDefault();start()}
  else if((k==='Escape'||k==='p')&&(state==='race'||state==='count')){paused=!paused;engines(!paused)}
  else if(k==='q'&&paused)toMenu();
  else if(k==='m')mute();
- else if(k==='3')viewT();else if(k==='r')sizeT();else if(k==='f')fsT();
+ else if(k==='3')viewT();else if(k==='f')fsT();
  else if(k==='h')keysT();
 });
 addEventListener('keyup',e=>{keys.delete(kn(e));codes.delete(e.code)});
@@ -931,19 +931,19 @@ function setRes(){glSize();const w=cv.getBoundingClientRect().width*(window.devi
  R=nR;cv.width=W*R;cv.height=H*R;const oBR=BR;sizeWorld();
  if(BR!==oBR){sk.setTransform(1,0,0,1,0,0);sk.clearRect(0,0,skid.width,skid.height);sk.drawImage(old,0,0,skid.width,skid.height);sk.setTransform(BR,0,0,BR,0,0);paint(curSeed)}
  for(const c of cars)c.spr=c.look>=0?lookSprite(c.look,0,c.paint):sprite(c.col);gSpr=null}
-function sizeUI(){const sz=[1240,1640,1960][cfg.size];let mw=sz;
- if(cfg.size===3){const pad=Math.max(innerWidth*.03,14),dashH=($('#dash').offsetHeight||40)+14;mw=Math.min(innerWidth,Math.floor((innerHeight-dashH-56)*1.5)+2*pad+36)}
+const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function sizeUI(){const pad=Math.max(innerWidth*.03,14),dashH=($('#dash').offsetHeight||40)+14,mw=Math.min(innerWidth,Math.floor((innerHeight-dashH-56)*1.5)+2*pad+36);
  document.documentElement.style.setProperty('--maxw',Math.max(480,mw)+'px');
- for(const b of document.querySelectorAll('#dseg [data-s]'))b.setAttribute('aria-pressed',String(+b.dataset.s===cfg.size))}
-$('#dseg').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;cfg.size=+b.dataset.s;save();sizeUI();
- if(cfg.size===3)requestAnimationFrame(()=>$('.screen').scrollIntoView({block:'start',behavior:'smooth'}))});
+ $('#fitBtn').setAttribute('aria-pressed',String(!isFs()));$('#fsBtn').setAttribute('aria-pressed',String(isFs()))}
+function fsExit(){const ex=document.exitFullscreen||document.webkitExitFullscreen;try{const p=ex.call(document);if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+$('#fitBtn').addEventListener('click',()=>{if(isFs())fsExit();else requestAnimationFrame(()=>$('.screen').scrollIntoView({block:'start',behavior:'smooth'}))});
+document.addEventListener('fullscreenchange',sizeUI);document.addEventListener('webkitfullscreenchange',sizeUI);
 function fsGo(){const el=$('.shell'),rq=el.requestFullscreen||el.webkitRequestFullscreen;const fail=()=>{$('#fsNote').hidden=false};
  try{const p=rq&&rq.call(el);if(!rq)fail();else if(p&&p.catch)p.catch(fail)}catch(e){fail()}}
 $('#fsBtn').addEventListener('click',fsGo);
-/* Keys: R steps through the display sizes, F toggles full screen. */
-function fsT(){if(document.fullscreenElement||document.webkitFullscreenElement){const ex=document.exitFullscreen||document.webkitExitFullscreen;try{const p=ex.call(document);if(p&&p.catch)p.catch(()=>{})}catch(e){}}else fsGo()}
-function sizeT(){cfg.size=(cfg.size+1)%4;save();sizeUI();if(cfg.size===3)requestAnimationFrame(()=>$('.screen').scrollIntoView({block:'start',behavior:'smooth'}))}
-addEventListener('resize',()=>{if(cfg.size===3)sizeUI()});
+/* Key F toggles full screen. */
+function fsT(){if(isFs())fsExit();else fsGo()}
+addEventListener('resize',sizeUI);
 let resT=0;const resRO=new ResizeObserver(()=>{clearTimeout(resT);resT=setTimeout(()=>requestAnimationFrame(setRes),120)});resRO.observe(cv);
 sizeUI();setRes();
 let last=performance.now(),accT=0,hudT=0;
