@@ -30,6 +30,11 @@ let rec={};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('slw94cfg')||'{}'));rec=JSON.parse(localStorage.getItem('slw94rec')||'{}')}catch(e){}
 if(![5,10,0].includes(cfg.lapsSel))cfg.lapsSel=5;
 {const ok=o=>o&&['gas','brake','left','right'].every(a=>typeof o[a]==='string'&&o[a].length<32);if(!cfg.kb||!ok(cfg.kb.p1)||!ok(cfg.kb.p2))cfg.kb=JSON.parse(JSON.stringify(DEFKEYS))}cfg.cpu=Math.max(0,Math.min(4,cfg.cpu|0));
+const savedIndex=(value,max,fallback)=>Number.isFinite(value)?Math.max(0,Math.min(max,Math.trunc(value))):fallback;
+cfg.look1=savedIndex(cfg.look1,4,1);
+cfg.look2=savedIndex(cfg.look2,4,2);
+cfg.skill=savedIndex(cfg.skill,2,1);
+cfg.size=savedIndex(cfg.size,3,0);
 const save=()=>{try{localStorage.setItem('slw94cfg',JSON.stringify(cfg))}catch(e){}};
 let CUSTOM=[];try{CUSTOM=JSON.parse(localStorage.getItem('slw94tracks')||'[]').filter(t=>t&&t.id&&Array.isArray(t.ctrl)&&t.ctrl.length>=4)}catch(e){}
 const saveTracks=()=>{try{localStorage.setItem('slw94tracks',JSON.stringify(CUSTOM))}catch(e){}};
@@ -37,8 +42,6 @@ const allT=()=>TRACKS.concat(CUSTOM);
 const tk=i=>i<TRACKS.length?i:(allT()[i]||{}).id;
 const curName=()=>(allT()[cfg.track]||TRACKS[0]).name;
 const seedFor=i=>{if(i<TRACKS.length)return i*977+5;let h=7;for(const ch of String(tk(i)))h=(h*31+ch.charCodeAt(0))|0;return h};
-if(typeof cfg.trackKey==='string'){const i=CUSTOM.findIndex(t=>t.id===cfg.trackKey);cfg.track=i>=0?TRACKS.length+i:0}
-cfg.track=Math.max(0,Math.min(allT().length-1,cfg.track|0));if(allT()[cfg.track].hidden)cfg.track=0;
 let recs={},ghosts={};
 try{recs=JSON.parse(localStorage.getItem('slw94recs')||'{}');for(const k in rec)if(typeof rec[k]==='number'&&!(recs[k]&&recs[k].length))recs[k]=[{t:rec[k],n:'PLAYER',d:''}];
  for(let t=0;t<allT().length;t++){const g=localStorage.getItem('slw94g'+tk(t));if(g)ghosts[tk(t)]=JSON.parse(g)}}catch(e){}
@@ -48,7 +51,9 @@ try{recs=JSON.parse(localStorage.getItem('slw94recs')||'{}');for(const k in rec)
   if(ghosts[t.id]&&(!ghosts[b]||ghosts[t.id].t<ghosts[b].t))ghosts[b]=ghosts[t.id];delete ghosts[t.id];
   try{localStorage.removeItem('slw94g'+t.id);if(ghosts[b])localStorage.setItem('slw94g'+b,JSON.stringify(ghosts[b]))}catch(e){}
   if(cfg.trackKey===t.id){cfg.track=b;cfg.trackKey=b}return false});
- if(moved){saveTracks();try{localStorage.setItem('slw94recs',JSON.stringify(recs))}catch(e){};cfg.track=Math.max(0,Math.min(allT().length-1,cfg.track|0));if(allT()[cfg.track].hidden)cfg.track=0;save()}}
+ if(typeof cfg.trackKey==='string'){const i=CUSTOM.findIndex(t=>t.id===cfg.trackKey);cfg.track=i>=0?TRACKS.length+i:0}
+ cfg.track=Math.max(0,Math.min(allT().length-1,cfg.track|0));if(allT()[cfg.track].hidden)cfg.track=0;
+ if(moved){saveTracks();try{localStorage.setItem('slw94recs',JSON.stringify(recs))}catch(e){};save()}}
 const best=t=>recs[t]&&recs[t].length?recs[t][0].t:0;
 const saveRecs=()=>{try{localStorage.setItem('slw94recs',JSON.stringify(recs))}catch(e){}};
 const saveGhost=t=>{try{if(ghosts[t])localStorage.setItem('slw94g'+t,JSON.stringify(ghosts[t]));else localStorage.removeItem('slw94g'+t)}catch(e){}};
@@ -175,11 +180,13 @@ function setup(demo){
  for(let j=0;j<nc;j++){const c=lk(mk(k++,0,CPU[j],COLS[(demo?j:cfg.p+j)%8]),(free.length?free:[0,1,2,3,4])[fi++%(free.length||5)]);c.skill=demo?.95:base*(.95+rnd()*.05);c.pow=demo?1:(.93+.06*cfg.skill+rnd()*.03);cars.push(c)}
  parts=[];raceT=0;firstFin=-1;endT=0;paused=false;newRec=null;
 }
-function start(){if(document.activeElement)document.activeElement.blur();cfg.laps=cfg.lapsSel||clamp(cfg.lapsC|0||1,1,99);audio();setup(false);G=cfg.ghost&&cfg.cpu===0&&ghosts[tk(cfg.track)]?ghosts[tk(cfg.track)]:null;gT0=-1;gSpr=null;killGhost();$('#recs').classList.remove('on');state='count';countT=3;lastBeep=4;$('#res').classList.remove('on');$('#deck').classList.add('lock');engines(true);if(document.activeElement)document.activeElement.blur();const r=$('.screen').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)$('.screen').scrollIntoView({block:'nearest',behavior:'smooth'})}
-function toMenu(){state='menu';engines(false);$('#res').classList.remove('on');$('#deck').classList.remove('lock');setup(true)}
+const raceActive=()=>state==='count'||state==='race';
+function lockDeck(locked){const deck=$('#deck');deck.inert=locked;deck.classList.toggle('lock',locked)}
+function start(){if(raceActive())return;if(document.activeElement)document.activeElement.blur();cfg.laps=cfg.lapsSel||clamp(cfg.lapsC|0||1,1,99);audio();setup(false);G=cfg.ghost&&cfg.cpu===0&&ghosts[tk(cfg.track)]?ghosts[tk(cfg.track)]:null;gT0=-1;gSpr=null;killGhost();$('#recs').classList.remove('on');state='count';countT=3;lastBeep=4;$('#res').classList.remove('on');lockDeck(true);engines(true);if(document.activeElement)document.activeElement.blur();const r=$('.screen').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)$('.screen').scrollIntoView({block:'nearest',behavior:'smooth'})}
+function toMenu(){state='menu';engines(false);$('#res').classList.remove('on');lockDeck(false);setup(true)}
 
 const keys=new Set(),codes=new Set(),touch=[0,0,0,0];
-const kn=e=>e.key.length===1?e.key.toLowerCase():e.key;
+const kn=e=>{const key=e.key||'';return key.length===1?key.toLowerCase():key};
 addEventListener('keydown',e=>{if(kcCapture(e))return;const k=kn(e);if(!e.repeat)codes.add(e.code);
  if($('#recs').classList.contains('on')&&k==='Escape'){recClose();return}
  if($('#keycfg').classList.contains('on')){if(k==='Escape')kcClose();return}
@@ -268,7 +275,7 @@ function tick(dt){
  for(const c of cars){c.miss=Math.max(0,c.miss-dt);c.recMsg=Math.max(0,c.recMsg-dt)}
  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt*1.4}parts=parts.filter(p=>p.life>0);
 }
-function finish(){state='done';engines(false);$('#deck').classList.remove('lock');
+function finish(){state='done';engines(false);lockDeck(false);
  const st=standings(),h=st.find(c=>c.human),hp=st.indexOf(h)+1;
  $('#resT').textContent=hp===1?(cfg.p===2?h.name+' WINS!':'YOU WIN!'):'RESULTS';
  $('#resL').innerHTML=st.map((c,i)=>`<li class="${c.human?'me':''}"><b>${i+1}.</b><i style="background:${c.col}"></i><span class="n">${esc(c.name)}</span><span class="t">${c.fin?fmt(c.finT):'lap '+Math.max(1,Math.min(cfg.laps,c.done+1))+'/'+cfg.laps} · best ${fmt(c.best)}</span></li>`).join('');
@@ -506,7 +513,7 @@ function render2D(){
   cx.restore();if(c.human)wtxt('P'+c.human,c.x,c.y,20,10,c.human===1?'#ff6a5a':'#5aa0ff')}}
 function hudOverlay(){
  for(const c of cars)if(c.human&&c.recMsg>0&&!c.miss)txt((cfg.p>1?'P'+c.human+': ':'')+'NEW LAP RECORD!',W/2,c.human===1?110:140,15,'#ffd23f');
- for(const c of cars)if(c.human&&c.miss>0)txt((cfg.p>1?'P'+c.human+': ':'')+'MISSED CHECKPOINT (RED FLAGS) - LAP NOT COUNTED',W/2,c.human===1?110:140,15,'#5fa0ff');
+ for(const c of cars)if(c.human&&c.miss>0)txt((cfg.p>1?'P'+c.human+': ':'')+'MISSED CHECKPOINT (FLASHING FLAGS) - LAP NOT COUNTED',W/2,c.human===1?110:140,15,'#5fa0ff');
  if(state==='menu'){cx.fillStyle='rgba(6,8,20,.55)';cx.fillRect(0,300,W,200);txt("DRIFT RIVALS",W/2,385,46,'#ffd23f');
   if((performance.now()/500|0)%2)txt('PRESS ENTER OR START RACE',W/2,440,18,'#fff');txt(curName().toUpperCase()+(best(tk(cfg.track))?'  ·  RECORD '+fmt(best(tk(cfg.track))):''),W/2,478,12,'#9aa2c9')}
  if(state==='race'||state==='count'||state==='done'){cx.fillStyle='rgba(0,0,0,.55)';cx.beginPath();cx.roundRect(W/2-90,10,180,34,8);cx.fill();txt(fmt(raceT),W/2,36,16,'#fff')}
@@ -696,7 +703,7 @@ function engUpd(){if(!AC)return;const t=AC.currentTime;for(const v of skv)v.upd(
 function mute(){muted=!muted;if(master)master.gain.value=muted?0:.5;const b=$('#mute');b.textContent='Sound: '+(muted?'off':'on');b.setAttribute('aria-pressed',muted)}
 $('#mute').addEventListener('click',()=>{audio();mute()});
 /* 3D / 2D view switch: works any time, mid-race too. Only the drawing changes; the race carries on untouched. */
-function viewSync(){if(!ON3D)cfg.view=0;const on=ON3D&&cfg.view>0,b=$('#viewBtn');b.textContent='View: '+['2D','3D','Follow'][cfg.view]||'3D';b.setAttribute('aria-pressed',on);b.disabled=!ON3D;if(!ON3D)b.title='3D needs WebGL, which this browser has turned off';$('#gl').style.display=on?'':'none';if(on)gDirty=true}
+function viewSync(){if(!ON3D)cfg.view=0;const on=ON3D&&cfg.view>0,b=$('#viewBtn');b.textContent='View: '+(['2D','3D','Follow'][cfg.view]??'3D');b.setAttribute('aria-pressed',on);b.disabled=!ON3D;if(!ON3D)b.title='3D needs WebGL, which this browser has turned off';$('#gl').style.display=on?'':'none';if(on)gDirty=true}
 function viewT(){if(!ON3D)return;cfg.view=[1,2,0][cfg.view]??1;fTgt=null;save();viewSync()}
 if(![0,1,2].includes(cfg.view))cfg.view=1;
 $('#viewBtn').addEventListener('click',e=>{viewT();e.currentTarget.blur()});viewSync();
@@ -719,7 +726,7 @@ function recShow(t){recT=t;$('#recTabs').innerHTML=allT().map((x,i)=>x.hidden?''
  const l=recs[K]||[];$('#recL').innerHTML=l.length?l.map((r,i)=>`<li><b>${i+1}.</b><i style="background:${r.h===2||r.n==='PLAYER 2'?COLS[1]:r.h===1||r.n==='PLAYER 1'?COLS[0]:'#888'}"></i><span class="n">${esc(r.n)}${r.d?' · '+esc(r.d):''}</span><span class="t">${fmt(+r.t)}</span></li>`).join(''):'<li class="none">No laps yet on this track. Go set one!</li>';
  const g=ghosts[K];$('#recN').textContent=g?'Ghost saved: '+fmt(g.t)+' by '+String(g.n)+'. Race it with 0 CPU rivals.':'No ghost car saved for this track yet.';
  clrArm=0;$('#recClr').textContent='Clear this track'}
-function recOpen(){recShow(cfg.track);$('#recs').classList.add('on');$('#recClose').focus()}
+function recOpen(){if(raceActive())return;recShow(cfg.track);$('#recs').classList.add('on');$('#recClose').focus()}
 function recClose(){$('#recs').classList.remove('on')}
 $('#recBtn').addEventListener('click',recOpen);$('#resRec').addEventListener('click',recOpen);$('#recClose').addEventListener('click',recClose);
 $('#recTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)recShow(+b.dataset.t)});

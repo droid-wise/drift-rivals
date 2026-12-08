@@ -28,9 +28,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .screen{position:relative;aspect-ratio:3/2;border-radius:10px;overflow:hidden;background:#2e6b2c;box-shadow:0 0 0 3px #05060c,0 0 30px rgba(120,255,120,.08) inset}
 .screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .screen canvas#gl{image-rendering:pixelated;image-rendering:crisp-edges}
-.res{position:absolute;inset:0;display:none;place-items:center;background:rgba(6,8,18,.72);overflow:auto;padding:12px}
+.res{position:absolute;inset:0;display:none;background:rgba(6,8,18,.72);overflow:auto;padding:12px}
 .res.on{display:grid}
-.card{background:#141933;border:3px solid var(--acc);border-radius:10px;padding:clamp(12px,2.4vw,26px);width:min(560px,100%);box-shadow:8px 8px 0 #000}
+.card{margin:auto;background:#141933;border:3px solid var(--acc);border-radius:10px;padding:clamp(12px,2.4vw,26px);width:min(560px,100%);box-shadow:8px 8px 0 #000}
 .card h2{margin:0 0 10px;font:clamp(13px,2.2vw,20px)/1.2 var(--px);color:var(--acc)}
 .card ol{margin:0;padding:0;list-style:none}
 .card li{display:grid;grid-template-columns:2.2em 14px 1fr auto;gap:10px;align-items:center;padding:3px 0;border-bottom:1px dashed #2b335e}
