@@ -67,11 +67,49 @@ try{recs=JSON.parse(localStorage.getItem('slw94recs')||'{}');for(const k in rec)
 const best=t=>recs[t]&&recs[t].length?recs[t][0].t:0;
 const saveRecs=()=>{try{localStorage.setItem('slw94recs',JSON.stringify(recs))}catch(e){}};
 const saveGhost=t=>{try{if(ghosts[t])localStorage.setItem('slw94g'+t,JSON.stringify(ghosts[t]));else localStorage.removeItem('slw94g'+t)}catch(e){}};
+/* Live lap timer. Each human lap keeps split times at LTK evenly spaced points round the lap (c.spl). The timer at
+   the top left compares the time so far with where each reference lap was at the same point:
+   magenta = ahead of the track record (best lap stored on this track, by any driver), red = ahead of this driver's
+   all-time best, green = ahead of their best this session, grey = behind all of them. Personal bests are kept per
+   track and driver name in slw94pb; session bests live only until the page is closed. */
+const LTK=100,SESS={};let PB={};try{PB=JSON.parse(localStorage.getItem('slw94pb')||'{}')||{}}catch(e){}
+const savePB=()=>{try{localStorage.setItem('slw94pb',JSON.stringify(PB))}catch(e){}};
+const LTC={rec:'#ff4fd8',pb:'#ff3b3b',ses:'#3dff6a',slow:'#a0a4ad',none:'#ffffff'};
+/* Split times for a stored lap without its own: from the ghost if it is that lap (else see lapRefs). */
+const ghostSpl=new WeakMap();
+function splitsOf(r,t){if(r.s&&r.s.length)return r.s;const g=ghosts[t];if(!g||Math.abs(g.t-r.t)>.005||!N)return null;
+ if(ghostSpl.has(g))return ghostSpl.get(g);const f=g.f,s=[];let p=null,pi=0;
+ for(let j=0;j+2<f.length;j+=3){const i=near(f[j],f[j+1]).i;if(p===null)p=i<N/2?i:i-N;else{let d=i-pi;if(d>N/2)d-=N;else if(d<-N/2)d+=N;p+=d}pi=i;
+  const b=Math.floor(p/N*LTK);while(s.length<=b&&s.length<LTK)s.push(j/3/20)}
+ const out=s.length>LTK/2?s:null;ghostSpl.set(g,out);return out}
+function refAt(r,s,p){if(!s)return r.t*p/N;const f=p/N*LTK,k=Math.min(LTK-1,Math.floor(f)),a=s[k]!=null?s[k]:r.t*k/LTK,b=k+1<s.length?s[k+1]:r.t;return a+(b-a)*(f-k)}
+function lapRefs(c){const t=tk(cfg.track),R=[],r=recs[t]&&recs[t][0],pb=PB[t]&&PB[t][c.name],ss=SESS[t+'|'+c.name];
+ if(r)R.push(['rec',r,splitsOf(r,t)]);if(pb)R.push(['pb',pb,splitsOf(pb,t)]);if(ss)R.push(['ses',ss,ss.s]);
+ /* A lap stored without splits borrows the shape of one that has them, stretched to its own time. */
+ const sh=R.find(x=>x[2]);if(sh)for(const x of R)if(!x[2])x[2]=sh[2].map(v=>v*x[1].t/sh[1].t);return R}
+function lapColour(c,lt,p){const R=lapRefs(c);if(!R.length)return['none',0];let worst=null;
+ for(const[k,r,s]of R){const d=lt-(p>=N?r.t:refAt(r,s,p));if(d<=0)return[k,d,k];if(!worst||d<worst[1])worst=['slow',d,k]}return worst}
+function splitRec(c,lt){if(c.done<0)return;const p=c.dist-c.done*N;if(p<0)return;const b=Math.min(LTK-1,Math.floor(p/N*LTK));while(c.spl.length<=b)c.spl.push(Math.round(lt*100)/100)}
+/* Called when a counted lap is finished, before the records are updated, so the flash shows how it compared. */
+function lapSplits(c,lt){let s=c.spl.slice(0,LTK);const t=tk(cfg.track);if(s.length<LTK/2)s=null;else{
+ const last=s.length?s[s.length-1]:0,n0=s.length;for(let k=n0;k<LTK;k++)s.push(Math.round((last+(lt-last)*(k-n0+1)/(LTK-n0+1))*100)/100)}
+ const[k,d,w]=lapColour(c,lt,N);c.lapFl={t:lt,k,d,w,until:raceT+3};
+ const ss=SESS[t+'|'+c.name];if(!ss||lt<ss.t)SESS[t+'|'+c.name]={t:lt,s};
+ const P=PB[t]=PB[t]||{};if(!P[c.name]||lt<P[c.name].t){P[c.name]={t:lt,s};savePB()}return s}
+function lapTimerHUD(){if(state!=='race'&&state!=='done'&&state!=='count')return;let y=10;
+ for(const c of cars){if(!c.human)continue;let lt,k,d,w,lbl='';
+  if(c.lapFl&&raceT<c.lapFl.until&&state!=='count'){({t:lt,k,d,w}=c.lapFl);lbl='LAP '}
+  else if(c.fin||state!=='race'||c.done<0){lt=state==='race'&&!c.fin?raceT-c.lapStart:0;k='none';d=0;if(c.fin){lt=c.best;lbl='BEST '}}
+  else{lt=raceT-c.lapStart;[k,d,w]=lapColour(c,lt,clamp(c.dist-c.done*N,0,N))}
+  const h=cfg.p>1?'P'+c.human+' ':'',col=LTC[k];cx.fillStyle='rgba(0,0,0,.55)';cx.beginPath();cx.roundRect(12,y,284,k==='none'?34:52,8);cx.fill();
+  txt(h+lbl+fmt(lt),24,y+26,16,col,'left');
+  if(k!=='none'){const tag={rec:'RECORD',pb:'YOUR BEST',ses:'SESSION BEST'}[w];txt((d>0?'+':'-')+Math.abs(d).toFixed(2)+' '+tag,24,y+44,9,col,'left')}
+  y+=k==='none'?42:60}}
 const esc=v=>String(v).replace(/[&<>"']/g,ch=>'&#'+ch.charCodeAt(0)+';');
 const pname=h=>(String(cfg['name'+h]||'').trim().toUpperCase().slice(0,12))||'PLAYER '+h;
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function lapDone(c,lt){const t=tk(cfg.track),prev=best(t),list=recs[t]=recs[t]||[],d=new Date();
- list.push({t:lt,n:c.name,h:c.human,d:d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()});list.sort((a,b)=>a.t-b.t);if(list.length>10)list.length=10;saveRecs();
+function lapDone(c,lt,s){const t=tk(cfg.track),prev=best(t),list=recs[t]=recs[t]||[],d=new Date();
+ list.push({t:lt,n:c.name,h:c.human,s:s||undefined,d:d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()});list.sort((a,b)=>a.t-b.t);if(list.length>10)list.length=10;saveRecs();
  if(!prev||lt<prev){newRec=c.name+' set a new lap record: '+fmt(lt);c.recMsg=2.5;beep(990,.12,'square',.08)}
  if(c.rec.length>6&&(!ghosts[t]||lt<ghosts[t].t)){ghosts[t]={t:lt,n:c.name,fly:c.done>=1,look:c.look,paint:c.paint,f:c.rec.slice()};saveGhost(t)}}
 let seed=1;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -243,7 +281,7 @@ function sprite(col){const c=document.createElement('canvas');c.width=40*R;c.hei
 
 let G=null,gT0=-1,gSpr=null;
 let cars=[],state='menu',raceT=0,countT=0,goT=0,paused=false,firstFin=-1,endT=0,parts=[],lastBeep=4,newRec=null;
-function mk(k,human,name,col){const s=slot(k);return{x:s.x,y:s.y,a:s.a,vx:0,vy:0,idx:s.i,dist:s.i-N,human,name,col,spr:sprite(col),done:-1,lapStart:0,best:1e9,fin:false,finT:0,skill:1,pow:1,h:0,up:false,lane:(rnd()-.5)*HW*.7,stuck:0,rev:0,pw:null,bumpT:0,slip:0,sd:0,gates:new Map(),miss:0,rec:[],recMsg:0}}
+function mk(k,human,name,col){const s=slot(k);return{x:s.x,y:s.y,a:s.a,vx:0,vy:0,idx:s.i,dist:s.i-N,human,name,col,spr:sprite(col),done:-1,lapStart:0,best:1e9,fin:false,finT:0,skill:1,pow:1,h:0,up:false,lane:(rnd()-.5)*HW*.7,stuck:0,rev:0,pw:null,bumpT:0,slip:0,sd:0,gates:new Map(),miss:0,rec:[],spl:[],recMsg:0}}
 function setup(demo){
  build(allT()[cfg.track],seedFor(cfg.track));seed=(Date.now()%1e6)|0;cars=[];let k=0;
  const pl=[cfg.look1,cfg.look2].slice(0,demo?0:cfg.p),free=[0,1,2,3,4].filter(l=>!pl.includes(l));let fi=0;
@@ -340,10 +378,10 @@ function phys(c,u,dt){
  if(state==='race'&&c.done>=0&&!c.fin){const a0=AN[0],q0=S[0],fw=(x,y)=>Math.cos(a0)*(x-q0[0])+Math.sin(a0)*(y-q0[1]),lat=-Math.sin(a0)*(c.x-q0[0])+Math.cos(a0)*(c.y-q0[1]);
   if(Math.abs(lat)<HW+30&&fw(ox0,oy0)<0&&fw(c.x,c.y)>=0&&Math.floor(c.dist/N)<=c.done&&passed(c,c.done)===GATES.length){const g=near(c.x,c.y);c.idx=g.i;c.dist=(c.done+1)*N+(g.i<N/2?g.i:0);c.resync=(c.resync||0)+1}}
  if(state==='race'){const done=Math.floor(c.dist/N);
-  if(done>c.done&&c.done>=0&&!c.fin&&passed(c,c.done)<GATES.length){c.missG=GATES.filter(g=>c.gates.get(g)!==c.done);c.dist-=N;c.lapStart=raceT;c.rec=[];if(c.human===1&&G)gT0=raceT;for(const[g,v]of c.gates)if(v===c.done)c.gates.delete(g);if(c.human){c.miss=2.5;beep(140,.45,'sawtooth',.12)}}
+  if(done>c.done&&c.done>=0&&!c.fin&&passed(c,c.done)<GATES.length){c.missG=GATES.filter(g=>c.gates.get(g)!==c.done);c.dist-=N;c.lapStart=raceT;c.rec=[];c.spl=[];if(c.human===1&&G)gT0=raceT;for(const[g,v]of c.gates)if(v===c.done)c.gates.delete(g);if(c.human){c.miss=2.5;beep(140,.45,'sawtooth',.12)}}
   else if(done>c.done){if(c.done>=0){const lt=raceT-c.lapStart;if(lt<c.best)c.best=lt;
-    if(c.human&&!c.fin)lapDone(c,lt);c.lapStart=raceT;c.rec=[];if(c.human===1&&G)gT0=raceT}
-   else if(c.human===1&&G&&G.fly)gT0=raceT;
+    if(c.human&&!c.fin)lapDone(c,lt,lapSplits(c,lt));c.lapStart=raceT;c.rec=[];c.spl=[];if(c.human===1&&G)gT0=raceT}
+   else{c.spl=[];if(c.human===1&&G&&G.fly)gT0=raceT}
    c.done=done;if(c.done>=1&&c.human&&!c.fin)beep(660,.08,'square',.08);
    if(done>=cfg.laps&&!c.fin){c.fin=true;c.finT=raceT;if(firstFin<0)firstFin=raceT;if(c.human){beep(880,.15);setTimeout(()=>beep(1320,.25),150)}}}}
 }
@@ -355,7 +393,7 @@ const standings=()=>cars.slice().sort((a,b)=>a.fin&&b.fin?a.finT-b.finT:a.fin?-1
 function tick(dt){
  if(state==='edit')return;
  if(state==='count'){for(const c of cars)exhaust(c,c.human?input(c.human).gas:false,dt);countT-=dt;const c=Math.ceil(countT);if(c<lastBeep&&c>0){lastBeep=c;beep(440,.15)}if(countT<=0){state='race';goT=1;beep(880,.35);if(G&&!G.fly)gT0=0}}
- else if(state==='race'){raceT+=dt;goT=Math.max(0,goT-dt);for(const c of cars){phys(c,c.human&&!c.fin?input(c.human):ai(c,dt),dt);exhaust(c,!!c.thr,dt);if(c.human&&!c.fin&&c.rec.length<36000){const n=Math.floor((raceT-c.lapStart)*20);while(c.rec.length/3<=n)c.rec.push(Math.round(c.x),Math.round(c.y),Math.round(c.a*100))}}collide();
+ else if(state==='race'){raceT+=dt;goT=Math.max(0,goT-dt);for(const c of cars){phys(c,c.human&&!c.fin?input(c.human):ai(c,dt),dt);exhaust(c,!!c.thr,dt);if(c.human&&!c.fin&&c.rec.length<36000){const n=Math.floor((raceT-c.lapStart)*20);while(c.rec.length/3<=n)c.rec.push(Math.round(c.x),Math.round(c.y),Math.round(c.a*100))}if(c.human&&!c.fin)splitRec(c,raceT-c.lapStart)}collide();
   if(cars.filter(c=>c.human).every(c=>c.fin)||(firstFin>=0&&raceT-firstFin>25)){if((endT+=dt)>1.5)finish()}}
  else{for(const c of cars){phys(c,ai(c,dt),dt);exhaust(c,!!c.thr,dt)}collide()}
  for(const c of cars){c.miss=Math.max(0,c.miss-dt);c.recMsg=Math.max(0,c.recMsg-dt)}
@@ -745,7 +783,7 @@ function drawCars2D(list){
    const fg=cx.createLinearGradient(0,0,-L,0);fg.addColorStop(0,'rgba(140,190,255,.95)');fg.addColorStop(.22,'rgba(255,245,170,.95)');fg.addColorStop(.6,'rgba(255,140,30,.85)');fg.addColorStop(1,'rgba(255,50,0,0)');
    cx.fillStyle=fg;cx.beginPath();cx.moveTo(0,-2.2);cx.quadraticCurveTo(-L*.45,-4.5*k-2,-L,(Math.random()-.5)*2);cx.quadraticCurveTo(-L*.45,4.5*k+2,0,2.2);cx.closePath();cx.fill();cx.globalCompositeOperation='source-over'}
   cx.restore();if(c.human)wtxt('P'+c.human,c.x,c.y,20,10,c.human===1?'#ff6a5a':'#5aa0ff')}}
-function hudOverlay(){
+function hudOverlay(){lapTimerHUD();
  for(const c of cars)if(c.human&&c.recMsg>0&&!c.miss)txt((cfg.p>1?'P'+c.human+': ':'')+'NEW LAP RECORD!',W/2,c.human===1?110:140,15,'#ffd23f');
  for(const c of cars)if(c.human&&c.miss>0)txt((cfg.p>1?'P'+c.human+': ':'')+'MISSED CHECKPOINT (FLASHING FLAGS) - LAP NOT COUNTED',W/2,c.human===1?110:140,15,'#5fa0ff');
  if(state==='menu'){cx.fillStyle='rgba(6,8,20,.55)';cx.fillRect(0,300,W,200);txt("DRIFT RIVALS",W/2,385,46,'#ffd23f');
@@ -965,7 +1003,7 @@ function recClose(){$('#recs').classList.remove('on')}
 $('#recBtn').addEventListener('click',recOpen);$('#resRec').addEventListener('click',recOpen);$('#recClose').addEventListener('click',recClose);
 $('#recTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)recShow(+b.dataset.t)});
 $('#recClr').addEventListener('click',()=>{if(!clrArm){clrArm=1;$('#recClr').textContent='Click again to clear';setTimeout(()=>{if(clrArm){clrArm=0;$('#recClr').textContent='Clear this track'}},3000);return}
- delete recs[tk(recT)];delete ghosts[tk(recT)];saveRecs();saveGhost(tk(recT));recShow(recT);syncDeck();hud()});
+ delete recs[tk(recT)];delete ghosts[tk(recT)];delete PB[tk(recT)];savePB();saveRecs();saveGhost(tk(recT));recShow(recT);syncDeck();hud()});
 $('#go').addEventListener('click',start);
 /* ---------- keyboard configuration ---------- */
 const RESERVED=new Set(['Enter','NumpadEnter','Escape','Tab','KeyP','KeyM','KeyH','KeyQ','KeyR','KeyF','Digit3','Numpad3','MetaLeft','MetaRight']);
@@ -1066,14 +1104,14 @@ $('#edName').addEventListener('input',e=>{ED.name=e.target.value.slice(0,20)});
 function edSave(){const name=($('#edName').value.trim()||'My track').slice(0,20);const oil=ED.oil.filter(o=>near(o[0],o[1]).d<HW);
  const obj={id:ED.id||('c'+Date.now().toString(36)),name,ctrl:ED.ctrl.map(p=>[p[0]|0,p[1]|0]),oilXY:oil,size:ED.size};if(ED.xing.length)obj.xing=ED.xing.map(p=>p.slice());if(ED.map)obj.map={k:ED.map.k,name:ED.map.name};let reset=false;
  const i=CUSTOM.findIndex(t=>t.id===obj.id);
- if(i>=0){const o=CUSTOM[i];if(JSON.stringify([o.ctrl,o.oilXY,o.size||1,o.xing||[],o.map?o.map.k:0])!==JSON.stringify([obj.ctrl,obj.oilXY,obj.size,obj.xing||[],obj.map?obj.map.k:0])&&(recs[obj.id]||ghosts[obj.id])){delete recs[obj.id];delete ghosts[obj.id];saveRecs();saveGhost(obj.id);reset=true}CUSTOM[i]=obj}else CUSTOM.push(obj);
+ if(i>=0){const o=CUSTOM[i];if(JSON.stringify([o.ctrl,o.oilXY,o.size||1,o.xing||[],o.map?o.map.k:0])!==JSON.stringify([obj.ctrl,obj.oilXY,obj.size,obj.xing||[],obj.map?obj.map.k:0])&&(recs[obj.id]||ghosts[obj.id]||PB[obj.id])){delete recs[obj.id];delete ghosts[obj.id];delete PB[obj.id];savePB();saveRecs();saveGhost(obj.id);reset=true}CUSTOM[i]=obj}else CUSTOM.push(obj);
  ED.id=obj.id;ED.oil=oil;ED.name=name;$('#edName').value=name;saveTracks();cfg.track=TRACKS.length+CUSTOM.findIndex(t=>t.id===obj.id);cfg.trackKey=obj.id;save();renderTracks();syncDeck();
  $('#edDelTrack').disabled=false;edBuild();mapGC();edShow('Saved "'+name+'".'+(reset?' Its old lap records and ghost were cleared because the layout changed.':''))}
 $('#edSave').addEventListener('click',edSave);
 $('#edRace').addEventListener('click',()=>{edSave();$('#editor').hidden=true;$('#setupSec').hidden=false;cv.style.cursor='';cv.style.touchAction='';edSel=-1;start()});
 $('#edClose').addEventListener('click',edClose);
 $('#edDelTrack').addEventListener('click',()=>{if(!ED.id)return;if(!edDelArm){edDelArm=1;$('#edDelTrack').textContent='Click again to delete';setTimeout(()=>{edDelArm=0;$('#edDelTrack').textContent='Delete this track'},3000);return}
- const id=ED.id;CUSTOM=CUSTOM.filter(t=>t.id!==id);delete recs[id];delete ghosts[id];saveRecs();saveGhost(id);saveTracks();cfg.track=0;cfg.trackKey=0;save();renderTracks();
+ const id=ED.id;CUSTOM=CUSTOM.filter(t=>t.id!==id);delete recs[id];delete ghosts[id];delete PB[id];savePB();saveRecs();saveGhost(id);saveTracks();cfg.track=0;cfg.trackKey=0;save();renderTracks();
  edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});edBuild();mapGC();edShow('Track deleted.')});
 /* 3D map in the editor: read a .glb, check it has a terrain, keep it in IndexedDB and show it shaded under the track. */
 /* Use the track drawn in Blender: pick the smallest map size that holds it, centre it, and fit it into the editor's 40 points. */
