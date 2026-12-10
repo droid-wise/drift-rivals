@@ -31,7 +31,7 @@ not the leaves. If an object needs a different outline, set it as scenery and ad
 4. Height doesn't matter: the road always lies on the terrain. Keep the road about 11 m or more from the map edge, and parts of the road about 22 m apart, as the editor does.
 5. When exporting, tick **Data > Mesh > Loose Edges** so the curve is saved as a line.
 
-When you load the map, the editor turns the curve into up to 40 track points, picks the smallest map size that fits it
+When you load the map, the editor turns the curve into up to 120 track points, picks the smallest map size that fits it
 and shows it. You can then fix things in the editor as usual: drag points, add overpasses with the Crossings tool, add
 oil. **Use track from 3D map** puts the Blender track back if you want to start over. Without a `track` object, you
 draw the road in the editor as before.
@@ -40,7 +40,7 @@ draw the road in the editor as before.
 
 - 1 Blender metre = 8 game units. A car is about 4 m long and the road is 14 m wide.
 - The middle of the map is Blender's origin. +X is right (east) and +Y is up the screen (north), as seen in Blender's top view (numpad 7).
-- Map sizes in the editor: **Normal** 150 x 100 m (X from -75 to 75, Y from -50 to 50), **Large** 225 x 150 m, **Huge** 300 x 200 m.
+- Map sizes in the editor: **Normal** 150 x 100 m (X from -75 to 75, Y from -50 to 50), **Large** 225 x 150 m, **Huge** 300 x 200 m, **Giant** 450 x 300 m, **Vast** 750 x 500 m and **Epic** 1050 x 700 m. On maps bigger than Huge the 3D view follows the cars and a minimap shows the whole circuit.
 - Any heights work; height 0 has no special meaning. Keep slopes under about 20 degrees where the road will go, or cars will struggle uphill.
 - Terrain outside the map is still drawn, so you can model hills beyond the edge as a backdrop.
 

@@ -1,5 +1,7 @@
 {
 const W=1200,H=800,HW=56,STEP=8;
+/* Map sizes (x the normal 1200 x 800 world; 7x is 1050 x 700 m in a Blender map) and the most points a track may have. */
+const SIZES=[1,1.5,2,3,5,7],MAXP=120;
 /* W,H = screen units. WW,WH = this track's world size (map size 1x, 1.5x or 2x); Z = screen units per world unit. */
 let WW=W,WH=H,WS=1,Z=1,BR=1;
 /* 2D view camera: on maps bigger than the screen the 2D view stays at normal scale and scrolls (V2 = top-left corner in world units). */
@@ -76,14 +78,14 @@ const passed=(c,L)=>{let k=0;for(const g of GATES)if(c.gates.get(g)===L)k++;retu
 
 let curSeed=5;
 function build(tr,sd,forceOil){
- WS=[1,1.5,2].includes(tr.size)?tr.size:1;WW=W*WS;WH=H*WS;Z=1/WS;mapUse(tr);
+ WS=SIZES.includes(tr.size)?tr.size:1;WW=W*WS;WH=H*WS;Z=1/WS;mapUse(tr);
  const p=tr.ctrl,n=p.length,raw=[];
  for(let i=0;i<n;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n],d=p[(i+2)%n];for(let k=0;k<24;k++){const t=k/24;raw.push([cr(a[0],b[0],c[0],d[0],t),cr(a[1],b[1],c[1],d[1],t)])}}
  S=[raw[0].slice()];let acc=0,next=STEP;
  for(let i=0;i<raw.length;i++){const a=raw[i],b=raw[(i+1)%raw.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);while(next<=acc+L){const t=(next-acc)/L;S.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);next+=STEP}acc+=L}
  const z=S[S.length-1];if(Math.hypot(z[0]-S[0][0],z[1]-S[0][1])<STEP*.6)S.pop();
  {const mx=(p[0][0]+p[1][0])/2,my=(p[0][1]+p[1][1])/2;let bi=0,bd=1e12;S.forEach((q,i)=>{const d=(q[0]-mx)**2+(q[1]-my)**2;if(d<bd){bd=d;bi=i}});S=S.slice(bi).concat(S.slice(0,bi))}
- N=S.length;AN=S.map((q,i)=>{const a=S[(i+N-1)%N],b=S[(i+1)%N];return Math.atan2(b[1]-a[1],b[0]-a[0])});
+ N=S.length;NG=null;nearBuild();AN=S.map((q,i)=>{const a=S[(i+N-1)%N],b=S[(i+1)%N];return Math.atan2(b[1]-a[1],b[0]-a[0])});
  OIL=!(cfg.oil||forceOil)?[]:tr.oilXY?tr.oilXY.map(([x,y])=>({x,y,r:22})):(tr.oil||[]).map(([f,o])=>{const i=Math.floor(f*N),q=S[i];return{x:q[0]-Math.sin(AN[i])*o,y:q[1]+Math.cos(AN[i])*o,r:22}});
  {const K=AN.map((_,i)=>Math.abs(wrap(AN[(i+6)%N]-AN[(i-6+N)%N])));GATES=[];
   for(let i=0;i<N;i++){if(K[i]<.45)continue;let mx=true;for(let j=-14;j<=14;j++){const v=K[(i+j+N)%N];if(v>K[i]||(v===K[i]&&j<0))mx=false}
@@ -98,7 +100,7 @@ const BH=22,BRM=18,cdist=(a,b)=>{const d=Math.abs(a-b)%N;return Math.min(d,N-d)}
 let XS=[],ELV=new Float32Array(0),UPB=new Int16Array(0);
 const xdeg=a=>Math.round(((a*180/Math.PI)%180+180)%180);
 function crossings(xg){XS=[];
- for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N];for(let j=i+40;j<N&&N-(j-i)>=40;j++){const c=S[j];if(Math.abs(a[0]-c[0])>20||Math.abs(a[1]-c[1])>20)continue;const d=S[(j+1)%N];
+ for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N],js=[];cellsNear(a[0],a[1],20,j=>{if(j>=i+40&&N-(j-i)>=40)js.push(j)});js.sort((p,q)=>p-q);for(const j of js){const c=S[j];if(Math.abs(a[0]-c[0])>20||Math.abs(a[1]-c[1])>20)continue;const d=S[(j+1)%N];
   if(segX(a[0],a[1],b[0],b[1],c[0],c[1],d[0],d[1])&&!XS.some(x=>cdist(x.i,i)<30&&cdist(x.j,j)<30)){const v=Math.abs(wrap(AN[i]-AN[j]));XS.push({i,j,x:(a[0]+c[0])/2,y:(a[1]+c[1])/2,th:Math.min(v,Math.PI-v),up:-1,lo:-1,P:0})}}}
  const used=new Set();
  for(const s of Array.isArray(xg)?xg:[]){let bx=null,bd=80;for(const x of XS){const d=Math.hypot(x.x-s[0],x.y-s[1]);if(d<bd&&!used.has(x)){bd=d;bx=x}}if(!bx)continue;used.add(bx);
@@ -110,7 +112,21 @@ function crossings(xg){XS=[];
 function hAt(k,x,y){if(!N||UPB[k]<0)return 0;const a=AN[k],f=clamp((Math.cos(a)*(x-S[k][0])+Math.sin(a)*(y-S[k][1]))/STEP,-1,1),k2=(k+(f<0?-1:1)+N)%N;return ELV[k]+(ELV[k2]-ELV[k])*Math.abs(f)}
 function localAt(x,y,k0){let bi=k0,bd=1e12;for(let j=-20;j<=20;j++){const i=(k0+j+N)%N,dx=S[i][0]-x,dy=S[i][1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i}}return bi}
 const segX=(ax,ay,bx,by,cx_,cy_,dx,dy)=>{const o=(px,py,qx,qy,rx,ry)=>Math.sign((qx-px)*(ry-py)-(qy-py)*(rx-px));const a=o(ax,ay,bx,by,cx_,cy_),b=o(ax,ay,bx,by,dx,dy),c=o(cx_,cy_,dx,dy,ax,ay),d=o(cx_,cy_,dx,dy,bx,by);return a!==b&&c!==d};
-function near(x,y){let bi=0,bd=1e12;for(let i=0;i<N;i++){const dx=S[i][0]-x,dy=S[i][1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i}}return{i:bi,d:Math.sqrt(bd)}}
+/* Nearest track sample. The samples are kept in a grid of NGC-unit cells, searched ring by ring outwards, so this stays
+   fast on long laps: once a sample is found within r rings, nothing in a further ring can be closer. */
+const NGC=64;let NG=null;
+function nearBuild(){const gw=Math.ceil(WW/NGC)+1,gh=Math.ceil(WH/NGC)+1,cells=new Array(gw*gh);
+ for(let i=0;i<N;i++){const k=clamp(Math.floor(S[i][1]/NGC),0,gh-1)*gw+clamp(Math.floor(S[i][0]/NGC),0,gw-1);(cells[k]||(cells[k]=[])).push(i)}NG={gw,gh,cells}}
+function cellsNear(x,y,r,f){const{gw,gh,cells}=NG,i0=Math.max(0,Math.floor((x-r)/NGC)),i1=Math.min(gw-1,Math.floor((x+r)/NGC)),j0=Math.max(0,Math.floor((y-r)/NGC)),j1=Math.min(gh-1,Math.floor((y+r)/NGC));
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=cells[j*gw+i];if(c)for(const q of c)f(q)}}
+function near(x,y){let bi=0,bd=1e18;
+ if(!NG){for(let i=0;i<N;i++){const dx=S[i][0]-x,dy=S[i][1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i}}return{i:bi,d:Math.sqrt(bd)}}
+ const{gw,gh,cells}=NG,cx=clamp(Math.floor(x/NGC),0,gw-1),cy=clamp(Math.floor(y/NGC),0,gh-1),R=Math.max(gw,gh);let found=false;
+ for(let r=0;r<=R;r++){for(let j=cy-r;j<=cy+r;j++){if(j<0||j>=gh)continue;const edge=j===cy-r||j===cy+r;
+   for(let i=cx-r;i<=cx+r;i+=edge?1:2*r){if(i<0||i>=gw)continue;const c=cells[j*gw+i];if(!c)continue;
+    for(const q of c){const dx=S[q][0]-x,dy=S[q][1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=q;found=true}}}}
+  if(found&&bd<=r*NGC*r*NGC)break}
+ return{i:bi,d:Math.sqrt(bd)}}
 function local(c){let bi=c.idx,bd=1e12;for(let j=-20;j<=20;j++){const i=(c.idx+j+N)%N,dx=S[i][0]-c.x,dy=S[i][1]-c.y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i}}return bi}
 function slot(k){const row=k>>1,side=k%2?1:-1,i=((N-4-row*7-(k%2)*3)%N+N)%N,a=AN[i];return{i,a,x:S[i][0]-Math.sin(a)*side*22,y:S[i][1]+Math.cos(a)*side*22}}
 
@@ -149,7 +165,7 @@ function paint(sd){
     trackside objects replaces the generated trees. */
  if(HM){g.save();g.globalCompositeOperation='overlay';g.imageSmoothingEnabled=true;g.drawImage(HM.shade,0,0,(HM.gw-1)*HCS,(HM.gh-1)*HCS);g.restore();
   g.lineJoin='round';for(const s of HM.sol){g.beginPath();s.p.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle='rgba(0,0,0,.25)';g.save();g.translate(4,5);g.fill();g.restore();g.fillStyle='#5b5146';g.fill();g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=1.5;g.stroke()}}
- if(!(HM&&HM.props))for(let k=0;k<300*WS*WS;k++){const x=16+rnd()*(WW-32),y=16+rnd()*(WH-32),r=9+rnd()*11;if(near(x,y).d<HW+46+r)continue;TREES.push([x,y,r]);
+ if(!(HM&&HM.props))for(let k=0;k<Math.min(300*WS*WS,6000);k++){const x=16+rnd()*(WW-32),y=16+rnd()*(WH-32),r=9+rnd()*11;if(near(x,y).d<HW+46+r)continue;TREES.push([x,y,r]);
   g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.arc(x+5,y+6,r,0,7);g.fill();g.fillStyle='#22592a';g.beginPath();g.arc(x,y,r,0,7);g.fill();
   g.fillStyle='#2f7a33';g.beginPath();g.arc(x-r*.25,y-r*.25,r*.66,0,7);g.fill();g.fillStyle='rgba(255,255,255,.09)';g.beginPath();g.arc(x-r*.4,y-r*.4,r*.3,0,7);g.fill()}
  flags(g);gateOK();gDirty=true;sceneDirty=true;
@@ -159,8 +175,20 @@ function paint(sd){
  {const m=MINI.getContext('2d');m.clearRect(0,0,240,160);m.drawImage(bg,0,0,240,160)}
 }
 /* 3D ground texture: the same painted circuit at one texel per world unit, without the flat trees and flags. */
-function paintGround(){if(gbase.width!==WW||gbase.height!==WH){gbase.width=gcan.width=WW;gbase.height=gcan.height=WH;if(gTex)gTex.dispose()}
- const s0=seed;seed=curSeed;gb.setTransform(1,0,0,1,0,0);paintBase(gb,true);seed=s0;gDirty=true}
+/* GT = texels per world unit: 1 up to Huge maps, less on bigger ones so the texture stays around 12 MP and within the GPU's limit. */
+let GT=1,gFull=true;const GTL=256,gTiles=new Set();
+function paintGround(){GT=Math.min(1,Math.sqrt(12e6/(WW*WH)),((ren&&ren.capabilities.maxTextureSize)||8192)/Math.max(WW,WH));const w=Math.round(WW*GT),h=Math.round(WH*GT);
+ if(gbase.width!==w||gbase.height!==h){gbase.width=gcan.width=w;gbase.height=gcan.height=h;if(gTex)gTex.dispose()}
+ const s0=seed;seed=curSeed;gb.setTransform(GT,0,0,GT,0,0);paintBase(gb,true);seed=s0;gDirty=true;gFull=true;gTiles.clear()}
+/* Skid marks reach the 3D ground texture tile by tile: only the 256-texel tiles a skid touched are redrawn and sent to the GPU. */
+function gMark(x,y){const a=Math.floor((x-3)*GT/GTL),b=Math.floor((x+3)*GT/GTL),c=Math.floor((y-3)*GT/GTL),d=Math.floor((y+3)*GT/GTL);for(let j=c;j<=d;j++)for(let i=a;i<=b;i++)if(i>=0&&j>=0)gTiles.add(j*10000+i)}
+const gpc=document.createElement('canvas'),gpq=gpc.getContext('2d');
+function gUpTiles(){const W2=gcan.width,H2=gcan.height,sx=BR/GT,v=new T.Vector2();
+ for(const t of gTiles){const x0=(t%10000)*GTL,y0=Math.floor(t/10000)*GTL,w=Math.min(GTL,W2-x0),h=Math.min(GTL,H2-y0);if(w<=0||h<=0)continue;
+  gc.drawImage(gbase,x0,y0,w,h,x0,y0,w,h);gc.drawImage(skid,x0*sx,y0*sx,w*sx,h*sx,x0,y0,w,h);
+  if(gpc.width!==w||gpc.height!==h){gpc.width=w;gpc.height=h}gpq.drawImage(gcan,x0,y0,w,h,0,0,w,h);
+  v.set(x0,H2-y0-h);ren.copyTextureToTexture(v,{image:gpc},gTex)}
+ gTiles.clear()}
 function flagPos(gi,sd){const a=AN[gi],b0=Math.atan2(Math.cos(a)*sd,-Math.sin(a)*sd);
  for(let r=HW+20;r<=320;r+=2)for(let k=0;k<=34;k++){const b=b0+(k%2?1:-1)*Math.ceil(k/2)*Math.PI/60,x=S[gi][0]+Math.cos(b)*r,y=S[gi][1]+Math.sin(b)*r;
   if(x<8||y<8||x>WW-8||y>WH-8)continue;const n=near(x,y),di=Math.abs(n.i-gi),an=AN[n.i],q=S[n.i],lat=-Math.sin(an)*(x-q[0])+Math.cos(an)*(y-q[1]);if(Math.min(di,N-di)<50&&Math.abs(n.d-(HW+27))<1.5&&Math.sign(lat)===sd)return[x,y]}
@@ -273,7 +301,7 @@ function phys(c,u,dt){
  vr*=Math.exp(-grip/1.15*(.45+.55*Math.min(1,Math.abs(vr)/70))*dt);c.vx=ca*vf-sa*vr;c.vy=sa*vf+ca*vr;
  const cb=Math.cos(c.a),sb=Math.sin(c.a),rx=c.x-cb*9,ry=c.y-sb*9,ox=-sb*7,oy=cb*7,w1=[rx+ox,ry+oy],w2=[rx-ox,ry-oy];
  const slide=Math.abs(vr);c.skid=(slide>55||(u.brake&&vf>120))&&!oil;c.sq=oil||surf!==0?0:Math.max(clamp((slide-45)/180,0,1),u.brake&&vf>120?.55:0);c.scr=surf===1&&sp>40?clamp((slide+sp*.15)/220,0,1):0;
- if(c.skid&&c.pw&&!(c.h>2)){sk.strokeStyle=surf===2?'rgba(70,45,15,.35)':'rgba(12,12,12,.3)';sk.lineWidth=3;sk.beginPath();sk.moveTo(c.pw[0][0],c.pw[0][1]);sk.lineTo(w1[0],w1[1]);sk.moveTo(c.pw[1][0],c.pw[1][1]);sk.lineTo(w2[0],w2[1]);sk.stroke();gDirty=true;
+ if(c.skid&&c.pw&&!(c.h>2)){sk.strokeStyle=surf===2?'rgba(70,45,15,.35)':'rgba(12,12,12,.3)';sk.lineWidth=3;sk.beginPath();sk.moveTo(c.pw[0][0],c.pw[0][1]);sk.lineTo(w1[0],w1[1]);sk.moveTo(c.pw[1][0],c.pw[1][1]);sk.lineTo(w2[0],w2[1]);sk.stroke();gDirty=true;gMark(w1[0],w1[1]);gMark(w2[0],w2[1]);
   if((slide>110||c.slip>.4)&&rnd()<.3+c.slip*.4&&parts.length<260)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:(rnd()-.5)*30,vy:(rnd()-.5)*30,life:1,r:4,a:.45,col:surf===2?'#8a6a3a':'#d8d8d8'})}
  if(surf===2&&sp>70&&rnd()<.2&&parts.length<260)parts.push({x:rx,y:ry,h:c.gz||0,vx:-c.vx*.1,vy:-c.vy*.1,life:1,r:3,a:.6,col:'#6b4a22'});
   /* 3D map: gravity pulls the car down the slope it is on. */
@@ -320,7 +348,7 @@ const standings=()=>cars.slice().sort((a,b)=>a.fin&&b.fin?a.finT-b.finT:a.fin?-1
 function tick(dt){
  if(state==='edit')return;
  if(state==='count'){for(const c of cars)exhaust(c,c.human?input(c.human).gas:false,dt);countT-=dt;const c=Math.ceil(countT);if(c<lastBeep&&c>0){lastBeep=c;beep(440,.15)}if(countT<=0){state='race';goT=1;beep(880,.35);if(G&&!G.fly)gT0=0}}
- else if(state==='race'){raceT+=dt;goT=Math.max(0,goT-dt);for(const c of cars){phys(c,c.human&&!c.fin?input(c.human):ai(c,dt),dt);exhaust(c,!!c.thr,dt);if(c.human&&!c.fin&&c.rec.length<7200){const n=Math.floor((raceT-c.lapStart)*20);while(c.rec.length/3<=n)c.rec.push(Math.round(c.x),Math.round(c.y),Math.round(c.a*100))}}collide();
+ else if(state==='race'){raceT+=dt;goT=Math.max(0,goT-dt);for(const c of cars){phys(c,c.human&&!c.fin?input(c.human):ai(c,dt),dt);exhaust(c,!!c.thr,dt);if(c.human&&!c.fin&&c.rec.length<36000){const n=Math.floor((raceT-c.lapStart)*20);while(c.rec.length/3<=n)c.rec.push(Math.round(c.x),Math.round(c.y),Math.round(c.a*100))}}collide();
   if(cars.filter(c=>c.human).every(c=>c.fin)||(firstFin>=0&&raceT-firstFin>25)){if((endT+=dt)>1.5)finish()}}
  else{for(const c of cars){phys(c,ai(c,dt),dt);exhaust(c,!!c.thr,dt)}collide()}
  for(const c of cars){c.miss=Math.max(0,c.miss-dt);c.recMsg=Math.max(0,c.recMsg-dt)}
@@ -449,10 +477,10 @@ function carModel(look,paintC,ghost){
 function sceneBuild(){sceneDirty=false;
  paintGround();ground.scale.set(WS,1,WS);ground.position.set(WW/2,0,WH/2);outer.position.set(WW/2,-.6,WH/2);
  /* 3D map: its terrain takes the painted ground texture and stands in for the flat ground plane. */
- {const on=!!(HM&&MAP&&MAP.k===HM.k&&mapG);ground.visible=!on;if(mapG){if(on){for(const m of MAP.terr)m.material=ground.material;if(mapG.parent!==scn)scn.add(mapG)}else if(mapG.parent)scn.remove(mapG)}
-  if(on)outer.position.y=Math.min(-.6,HM.lo-1)}
+ {const on=!!(HM&&MAP&&MAP.k===HM.k&&mapG);ground.visible=true;ground.position.y=on?HM.lo-.5:0;if(mapG){if(on){for(const m of MAP.terr)m.material=ground.material;if(mapG.parent!==scn)scn.add(mapG)}else if(mapG.parent)scn.remove(mapG)}
+  if(on)outer.position.y=Math.min(-.6,HM.lo-1.1)}
  sun.position.set(WW/2-320*WS,820*WS,WH/2-560*WS);sun.target.position.set(WW/2,0,WH/2);sun.target.updateMatrixWorld();
- {const sc=sun.shadow.camera,e=Math.max(WW,WH)*.62+140;sc.left=-e;sc.right=e;sc.top=e;sc.bottom=-e;sc.far=3000*WS;sc.updateProjectionMatrix()}
+ {const sc=sun.shadow.camera,e=Math.max(Math.min(WS,2)*W,Math.min(WS,2)*H)*.62+140;sc.left=-e;sc.right=e;sc.top=e;sc.bottom=-e;sc.far=3000*WS;sc.updateProjectionMatrix()}
  if(deco){scn.remove(deco);disposeTree(deco)}deco=new T.Group();scn.add(deco);
  const dm=new T.Object3D(),n=TREES.length,col=new T.Color();
  if(n){const fm=new T.MeshPhongMaterial({color:0xffffff,shininess:6,specular:0x111111,flatShading:true});
@@ -492,7 +520,16 @@ function fitCam(){const D=2400*WS;cam.far=6000*WS;cam.position.set(WW/2-D*Math.c
  for(const f of FLAGPOS||[])add(f[2],30+GH(f[2],f[3]),f[3]);
  let w=x1-x0,h=y1-y0;x0-=w*.03;x1+=w*.03;y0-=h*.03;y1+=h*.05;w=x1-x0;h=y1-y0;
  if(w/h<1.5){const d=(h*1.5-w)/2;x0-=d;x1+=d}else{const d=(w/1.5-h)/2;y0-=d;y1+=d}
- cam.left=x0;cam.right=x1;cam.top=y1;cam.bottom=y0;cam.updateProjectionMatrix();PXS=W/(x1-x0)}
+ cam.left=x0;cam.right=x1;cam.top=y1;cam.bottom=y0;cam.updateProjectionMatrix();PXS=W/(x1-x0);FULL=[x0,x1,y0,y1];isoC=null}
+/* Maps bigger than Huge: the 3D view shows a Huge-sized window that follows the players (or the leader in the demo),
+   the shadows move with it, and a minimap shows the whole circuit. */
+const BIG=()=>WS>2;let FULL=null,isoC=null;
+function focusXY(){const hs=cars.filter(c=>c.human),t=hs.length?hs:standings().slice(0,1);if(!t.length)return null;let x=0,y=0;for(const c of t){x+=c.x;y+=c.y}return[x/t.length,y/t.length]}
+function isoFollow(f){if(!FULL)return;PV.set(f[0],GH(f[0],f[1]),f[1]).applyMatrix4(cam.matrixWorldInverse);const[f0,f1,g0,g1]=FULL,w=Math.min(f1-f0,2700),h=w/1.5;
+ const tx=f1-f0<=w?(f0+f1)/2:clamp(PV.x,f0+w/2,f1-w/2),ty=g1-g0<=h?(g0+g1)/2:clamp(PV.y,g0+h/2,g1-h/2);
+ if(!isoC)isoC={x:tx,y:ty};else{isoC.x+=(tx-isoC.x)*.12;isoC.y+=(ty-isoC.y)*.12}
+ cam.left=isoC.x-w/2;cam.right=isoC.x+w/2;cam.top=isoC.y+h/2;cam.bottom=isoC.y-h/2;cam.updateProjectionMatrix()}
+function sunFollow(f){const x=Math.round(f[0]/32)*32,y=Math.round(f[1]/32)*32,g=GH(x,y);sun.position.set(x-640,1640+g,y-1120);sun.target.position.set(x,g,y);sun.target.updateMatrixWorld()}
 const PV=T?new T.Vector3():null;
 let actCam=null;
 function proj(x,y,h){PV.set(x,h,y).project(actCam||cam);if(PV.z>1||PV.z<-1)return null;return[(PV.x+1)*W/2,(1-PV.y)*H/2]}
@@ -500,7 +537,8 @@ function glSize(){if(!ON3D)return;const w=cv.getBoundingClientRect().width;if(!w
 function killGhost(){if(ghostM){scn.remove(ghostM);disposeTree(ghostM);ghostM=null}}
 function sync3D(){
  if(sceneDirty)sceneBuild();
- const now=performance.now();if(gDirty&&now-gLast>60*WS*WS){gLast=now;gDirty=false;gc.drawImage(gbase,0,0);gc.drawImage(skid,0,0,WW,WH);gTex.needsUpdate=true}
+ const now=performance.now();if(gDirty&&now-gLast>(gFull?0:100)){gLast=now;gDirty=false;
+  if(gFull||!ren.copyTextureToTexture){gFull=false;gTiles.clear();gc.drawImage(gbase,0,0);gc.drawImage(skid,0,0,gcan.width,gcan.height);gTex.needsUpdate=true}else gUpTiles()}
  const live=new Set();
  for(const c of cars){if(!c.m){c.m=carModel(c.look,c.paint,false);carsG.add(c.m)}live.add(c.m);
   /* 3D map: height and tilt from four points around the car, as if its wheels rest on the ground. */
@@ -531,7 +569,8 @@ function updFollow(){if(!pcam)pcam=new T.PerspectiveCamera(55,1.5,5,4000);
 function scaleAt(x,y){const a=proj(x-5,y,1),b=proj(x+5,y,1),c=proj(x,y-5,1),d=proj(x,y+5,1);if(!a||!b||!c||!d)return 0;return Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/10}
 function gRing(x,y,r){let up=true;cx.beginPath();for(let k=0;k<=28;k++){const px=x+Math.cos(k/28*6.2832)*r,py=y+Math.sin(k/28*6.2832)*r,q=proj(px,py,GH(px,py));if(!q){up=true;continue}if(up)cx.moveTo(q[0],q[1]);else cx.lineTo(q[0],q[1]);up=false}cx.stroke()}
 function render3D(){
- sync3D();actCam=cam;if(cfg.view===2){updFollow();if(pcam&&fTgt)actCam=pcam}const fo=actCam!==cam;scn.fog=fo?FOG:null;scn.background=fo?SKY:null;ren.render(scn,actCam);
+ sync3D();actCam=cam;if(cfg.view===2){updFollow();if(pcam&&fTgt)actCam=pcam}
+ if(BIG()){const f=focusXY();if(f){if(actCam===cam)isoFollow(f);sunFollow(f)}}const fo=actCam!==cam;scn.fog=fo?FOG:null;scn.background=fo?SKY:null;ren.render(scn,actCam);
  cx.setTransform(R,0,0,R,0,0);cx.clearRect(0,0,W,H);
  for(const p of parts){const q=proj(p.x,p.y,(p.h||0)+2+(1-p.life)*10);if(!q)continue;const s=scaleAt(p.x,p.y);if(!s)continue;cx.globalAlpha=p.life*p.a;cx.fillStyle=p.col;cx.beginPath();cx.arc(q[0],q[1],p.r*(2.2-p.life)*s,0,7);cx.fill()}cx.globalAlpha=1;
  if(FLAGPOS&&(state==='race'||state==='count')){const hs=cars.filter(c=>c.human);
@@ -545,6 +584,7 @@ function render3D(){
   const gl=cx.createRadialGradient(-3,0,0,-3,0,11*k+3);gl.addColorStop(0,'rgba(255,170,60,.55)');gl.addColorStop(1,'rgba(255,90,0,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(-3,0,11*k+3,0,7);cx.fill();
   const fg=cx.createLinearGradient(0,0,-L,0);fg.addColorStop(0,'rgba(140,190,255,.95)');fg.addColorStop(.22,'rgba(255,245,170,.95)');fg.addColorStop(.6,'rgba(255,140,30,.85)');fg.addColorStop(1,'rgba(255,50,0,0)');
   cx.fillStyle=fg;cx.beginPath();cx.moveTo(0,-2.2);cx.quadraticCurveTo(-L*.45,-4.5*k-2,-L,(Math.random()-.5)*2);cx.quadraticCurveTo(-L*.45,4.5*k+2,0,2.2);cx.closePath();cx.fill();cx.globalCompositeOperation='source-over';cx.restore()}
+ if(BIG()&&state!=="edit")minimap(false);
  for(const c of cars)if(c.human){const q=proj(c.x,c.y,22+(c.h||0)+(c.gz||0));if(q)txt('P'+c.human,q[0],q[1]-6,10,c.human===1?'#ff6a5a':'#5aa0ff')}
 }
 ON3D=init3D();if(!ON3D)$('#gl').style.display='none';
@@ -666,8 +706,9 @@ function cam2D(){if(WS===1){V2.ox=V2.oy=0;return}
 function extras2D(){if(WS===1)return;
  for(const c of cars)if(c.human){const x=c.x-V2.ox,y=c.y-V2.oy;if(x>=0&&x<=W&&y>=0&&y<=H)continue;const ex=clamp(x,26,W-26),ey=clamp(y,64,H-26),col=c.human===1?'#ff6a5a':'#5aa0ff';
   cx.save();cx.translate(ex,ey);cx.rotate(Math.atan2(y-ey,x-ex));cx.fillStyle=col;cx.strokeStyle='#000';cx.lineWidth=2;cx.beginPath();cx.moveTo(15,0);cx.lineTo(-8,-11);cx.lineTo(-8,11);cx.closePath();cx.fill();cx.stroke();cx.restore();txt('P'+c.human,ex,ey-18,10,col)}
- const mw=192,mh=128,mx=W-mw-12,my=H-mh-12,k=mw/WW;cx.globalAlpha=.88;cx.drawImage(MINI,mx,my,mw,mh);cx.globalAlpha=1;cx.strokeStyle='#000';cx.lineWidth=3;cx.strokeRect(mx,my,mw,mh);
- cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.5;cx.strokeRect(mx+V2.ox*k,my+V2.oy*k,W*k,H*k);
+ minimap(true)}
+function minimap(rect){const mw=192,mh=128,mx=W-mw-12,my=H-mh-12,k=mw/WW;cx.globalAlpha=.88;cx.drawImage(MINI,mx,my,mw,mh);cx.globalAlpha=1;cx.strokeStyle='#000';cx.lineWidth=3;cx.strokeRect(mx,my,mw,mh);
+ if(rect){cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.5;cx.strokeRect(mx+V2.ox*k,my+V2.oy*k,W*k,H*k)}
  for(const c of cars){cx.fillStyle=c.col;cx.beginPath();cx.arc(mx+c.x*k,my+c.y*k,c.human?4:3,0,7);cx.fill();if(c.human){cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke()}}}
 function txt(s,x,y,size,col,align){cx.font=size+'px "Press Start 2P",monospace';cx.textAlign=align||'center';cx.lineWidth=Math.max(3,size/4);cx.strokeStyle='#000';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y)}
 function render(){
@@ -968,7 +1009,7 @@ function edSoon(){if(!edPend){edPend=1;requestAnimationFrame(edBuild)}}
 function edCheck(){const P=[];let last=null;
  for(let i=0;i<N;i+=3){const[x,y]=S[i];if(x<HW+28||y<HW+28||x>WW-HW-28||y>WH-HW-28){if(!last||Math.hypot(x-last[0],y-last[1])>140){last=[x,y];P.push({x,y,k:'edge'})}}}
  const XW=XS.map(x=>Math.min(60,Math.ceil(200/Math.max(.25,Math.sin(x.th))/STEP))),atX=(i,j)=>XS.some((x,q)=>cdist(i,x.i)<XW[q]&&cdist(j,x.j)<XW[q]||cdist(i,x.j)<XW[q]&&cdist(j,x.i)<XW[q]);
- let md=1e9,mp=null;for(let i=0;i<N;i+=2)for(let j=i+70;j<N;j+=2){if(N-(j-i)<70)continue;const d0=Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1]);if(d0>=md||d0>=176||atX(i,j))continue;const d=Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1]);if(d<md){md=d;mp=[i,j]}}
+ let md=1e9,mp=null;for(let i=0;i<N;i+=2){const js=[];cellsNear(S[i][0],S[i][1],176,j=>{if(j>=i+70&&!(j&1)&&N-(j-i)>=70)js.push(j)});for(const j of js){const d0=Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1]);if(d0>=md||d0>=176||atX(i,j))continue;const d=Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1]);if(d<md){md=d;mp=[i,j]}}}
  if(mp&&md<176)P.push({x:(S[mp[0]][0]+S[mp[1]][0])/2,y:(S[mp[0]][1]+S[mp[1]][1])/2,k:md<2*HW?'cross':'close'});
  for(const o of ED.oil)if(near(o[0],o[1]).d>=HW)P.push({x:o[0],y:o[1],k:'oil'});
  XS.forEach((x,q)=>{if(x.th<.45)P.push({x:x.x,y:x.y,k:'shallow'});
@@ -988,7 +1029,7 @@ function edOpen(){if(state==='race'||state==='count')return;const t=allT()[cfg.t
  if(cfg.track>=TRACKS.length)edLoad({id:t.id,name:t.name,size:t.size,ctrl:t.ctrl,oil:t.oilXY||[],xing:t.xing,map:t.map});else edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});
  state='edit';engines(false);cars=[];parts=[];$('#res').classList.remove('on');$('#recs').classList.remove('on');$('#setupSec').hidden=true;$('#editor').hidden=false;
  cv.style.cursor='crosshair';cv.style.touchAction='none';edBuild();const r=$('.screen').getBoundingClientRect();if(r.top<0)$('.screen').scrollIntoView({block:'start',behavior:'smooth'})}
-function edLoad(t){ED={id:t.id||null,name:t.name||'My track',size:[1,1.5,2].includes(t.size)?t.size:1,ctrl:t.ctrl.map(p=>[p[0]|0,p[1]|0]),oil:(t.oil||[]).map(p=>[p[0]|0,p[1]|0]),xing:(Array.isArray(t.xing)?t.xing:[]).map(p=>[p[0]|0,p[1]|0,p[2]|0]),map:t.map&&t.map.k?{k:String(t.map.k),name:String(t.map.name||'map.glb').slice(0,40)}:null};edXSel=-1;edXPos=null;$('#edName').value=ED.name;edSel=-1;edUndoS=[];edDelArm=0;$('#edDelTrack').textContent='Delete this track';$('#edDelTrack').disabled=!ED.id;edSizeSync()}
+function edLoad(t){ED={id:t.id||null,name:t.name||'My track',size:SIZES.includes(t.size)?t.size:1,ctrl:t.ctrl.map(p=>[p[0]|0,p[1]|0]),oil:(t.oil||[]).map(p=>[p[0]|0,p[1]|0]),xing:(Array.isArray(t.xing)?t.xing:[]).map(p=>[p[0]|0,p[1]|0,p[2]|0]),map:t.map&&t.map.k?{k:String(t.map.k),name:String(t.map.name||'map.glb').slice(0,40)}:null};edXSel=-1;edXPos=null;$('#edName').value=ED.name;edSel=-1;edUndoS=[];edDelArm=0;$('#edDelTrack').textContent='Delete this track';$('#edDelTrack').disabled=!ED.id;edSizeSync()}
 function edClose(){$('#editor').hidden=true;$('#setupSec').hidden=false;cv.style.cursor='';cv.style.touchAction='';edSel=-1;renderTracks();syncDeck();toMenu();mapGC()}
 function edPt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*WW,(e.clientY-r.top)/r.height*WH]}
 function edInsertAt(x,y){const p=ED.ctrl,n=p.length;let bi=n,bd=1e12;for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1,t=clamp(((x-a[0])*dx+(y-a[1])*dy)/L,0,1),d=Math.hypot(a[0]+dx*t-x,a[1]+dy*t-y);if(d<bd){bd=d;bi=i+1}}return bi}
@@ -999,7 +1040,7 @@ cv.addEventListener('pointerdown',e=>{if(state!=='edit')return;e.preventDefault(
   if(oi>=0){edPush();ED.oil.splice(oi,1);edBuild()}else if(near(x,y).d>=HW-14)edShow('Oil spots go on the asphalt.',1);else if(ED.oil.length>=8)edShow('Up to 8 oil spots per track.',1);else{edPush();ED.oil.push([Math.round(x),Math.round(y)]);edBuild()}return}
  const hit=ED.ctrl.findIndex(p=>Math.hypot(p[0]-x,p[1]-y)<18/Z);edPush();
  if(hit>=0){edSel=edDrag=hit;edMoved=false}
- else{if(ED.ctrl.length>=40){edUndoS.pop();edShow('Up to 40 points per track.',1);return}const i=edInsertAt(x,y);ED.ctrl.splice(i,0,[clamp(Math.round(x),10,WW-10),clamp(Math.round(y),10,WH-10)]);edSel=edDrag=i;edMoved=true;edBuild()}
+ else{if(ED.ctrl.length>=MAXP){edUndoS.pop();edShow('Up to '+MAXP+' points per track.',1);return}const i=edInsertAt(x,y);ED.ctrl.splice(i,0,[clamp(Math.round(x),10,WW-10),clamp(Math.round(y),10,WH-10)]);edSel=edDrag=i;edMoved=true;edBuild()}
  try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(state!=='edit'||edDrag<0)return;const[x,y]=edPt(e);ED.ctrl[edDrag]=[clamp(Math.round(x),10,WW-10),clamp(Math.round(y),10,WH-10)];edMoved=true;edSoon()});
 const edUp=()=>{if(edDrag<0)return;if(!edMoved)edUndoS.pop();edDrag=-1;edBuild()};cv.addEventListener('pointerup',edUp);cv.addEventListener('pointercancel',edUp);
@@ -1030,8 +1071,8 @@ $('#edDelTrack').addEventListener('click',()=>{if(!ED.id)return;if(!edDelArm){ed
 /* 3D map in the editor: read a .glb, check it has a terrain, keep it in IndexedDB and show it shaded under the track. */
 /* Use the track drawn in Blender: pick the smallest map size that holds it, centre it, and fit it into the editor's 40 points. */
 function edMapTrack(){if(!MAP||!MAP.path||!ED.map||MAP.k!==ED.map.k)return 0;const P=MAP.path.map(p=>[p[0]*MPU,p[1]*MPU]);
- const ex=Math.max(...P.map(p=>Math.abs(p[0]))),ey=Math.max(...P.map(p=>Math.abs(p[1]))),sz=[1,1.5,2].find(s=>600*s>=ex+90&&400*s>=ey+90)||2;
- edPush();ED.size=sz;ED.ctrl=simplifyLoop(P.map(p=>[clamp(Math.round(600*sz+p[0]),10,1200*sz-10),clamp(Math.round(400*sz+p[1]),10,800*sz-10)]),40);ED.oil=[];ED.xing=[];
+ const ex=Math.max(...P.map(p=>Math.abs(p[0]))),ey=Math.max(...P.map(p=>Math.abs(p[1]))),sz=SIZES.find(s=>600*s>=ex+90&&400*s>=ey+90)||SIZES[SIZES.length-1];
+ edPush();ED.size=sz;ED.ctrl=simplifyLoop(P.map(p=>[clamp(Math.round(600*sz+p[0]),10,1200*sz-10),clamp(Math.round(400*sz+p[1]),10,800*sz-10)]),MAXP);ED.oil=[];ED.xing=[];
  edSel=-1;edXPos=null;edSizeSync();edBuild();return ED.ctrl.length}
 function edMapUI(){const has=!!ED.map,ok=MAPOK();$('#edMap').disabled=!ok;$('#edMapOff').disabled=!has;$('#edMapTrk').hidden=!(has&&MAP&&MAP.k===ED.map.k&&MAP.path);
  $('#edMapNote').textContent=!ok?'3D maps need WebGL and the 3D loader, which did not load in this browser.':
@@ -1053,8 +1094,8 @@ const edEnc=()=>'SLW1:'+btoa(unescape(encodeURIComponent(JSON.stringify({n:($('#
 $('#edCopy').addEventListener('click',()=>{const code=edEnc(),box=$('#edCode');const fb=()=>{box.value=code;box.focus();box.select();edShow('Copy the code from the box and send it to a friend.')};
  try{navigator.clipboard.writeText(code).then(()=>edShow('Track code copied. Send it to a friend.'),fb)}catch(_){fb()}});
 $('#edImport').addEventListener('click',()=>{try{const raw=$('#edCode').value.trim().replace(/^SLW1:/,'');const d=JSON.parse(decodeURIComponent(escape(atob(raw))));
-  const sz=[1,1.5,2].includes(d.s)?d.s:1,okP=p=>Array.isArray(p)&&p.length===2&&p.every(v=>typeof v==='number'&&isFinite(v))&&p[0]>=0&&p[0]<=W*sz&&p[1]>=0&&p[1]<=H*sz;
-  if(!Array.isArray(d.c)||d.c.length<4||d.c.length>40||!d.c.every(okP))throw 0;const oil=Array.isArray(d.o)?d.o.filter(okP).slice(0,8):[],xing=Array.isArray(d.x)?d.x.filter(p=>Array.isArray(p)&&p.length===3&&okP(p.slice(0,2))&&typeof p[2]==='number'&&isFinite(p[2])).slice(0,20):[];
+  const sz=SIZES.includes(d.s)?d.s:1,okP=p=>Array.isArray(p)&&p.length===2&&p.every(v=>typeof v==='number'&&isFinite(v))&&p[0]>=0&&p[0]<=W*sz&&p[1]>=0&&p[1]<=H*sz;
+  if(!Array.isArray(d.c)||d.c.length<4||d.c.length>MAXP||!d.c.every(okP))throw 0;const oil=Array.isArray(d.o)?d.o.filter(okP).slice(0,8):[],xing=Array.isArray(d.x)?d.x.filter(p=>Array.isArray(p)&&p.length===3&&okP(p.slice(0,2))&&typeof p[2]==='number'&&isFinite(p[2])).slice(0,20):[];
   edPush();edLoad({id:null,name:String(d.n||'Shared track').slice(0,20),size:sz,ctrl:d.c,oil,xing});edBuild();$('#edCode').value='';edShow('Loaded "'+ED.name+'". Save it to add it to your circuits.')}
  catch(_){edShow('That code could not be read. Check it was copied completely.',1)}});
 $('#edBtn').addEventListener('click',edOpen);
