@@ -72,6 +72,7 @@
   <div class="wide"><span class="lbl">CHECK</span><p class="edmsg" id="edMsg" aria-live="polite"></p></div>
   <div class="wide"><span class="lbl">SHAPE</span><div class="edrow"><button class="b" id="edDel">Delete point</button><button class="b" id="edStart">Move start line</button><button class="b" id="edRev">Reverse direction</button><button class="b" id="edUndo">Undo</button></div></div>
   <div class="wide"><span class="lbl">START FROM</span><div class="edrow"><button class="b" id="edNew">New blank oval</button><button class="b" id="edDup">Copy of selected circuit</button></div></div>
+  <div class="wide"><span class="lbl">3D MAP</span><div class="edrow"><button class="b" id="edMap">Load 3D map (.glb)</button><button class="b" id="edMapOff">Remove 3D map</button><input type="file" id="edMapF" accept=".glb,model/gltf-binary" hidden></div><small class="hint" id="edMapNote"></small></div>
   <div class="wide"><span class="lbl">SHARE</span><div class="edrow"><button class="b" id="edCopy">Copy track code</button><input id="edCode" placeholder="Paste a track code here" autocomplete="off" spellcheck="false"><button class="b" id="edImport">Load code</button></div></div>
   <div class="wide"><span class="lbl">SAVE</span><div class="edrow"><button class="go" id="edRace">SAVE &amp; RACE</button><button class="b" id="edSave">Save</button><button class="b" id="edClose">Close editor</button><button class="b" id="edDelTrack">Delete this track</button></div></div>
  </div>
@@ -80,9 +81,10 @@
 <section class="keys" id="keys" aria-label="Controls" hidden>
  <div class="k"><h3>PLAYER 1</h3><div id="kh1"></div></div>
  <div class="k"><h3>PLAYER 2</h3><div id="kh2"></div></div>
- <div class="k"><h3>RACE KEYS</h3><p><kbd>Enter</kbd> start <kbd>P</kbd>/<kbd>Esc</kbd> pause <kbd>Q</kbd> quit (paused)</p><p><kbd>M</kbd> mute <kbd>3</kbd> view: 3D / Follow / 2D <kbd>F</kbd> full screen <kbd>H</kbd> show/hide controls. Lift off before corners — and steer clear of the oil (or switch it off in the setup).</p><p>Drive between the blue flags in every corner, or that lap won't count.</p><p>Track editor (shown top-down): pick a map size (Normal, Large or Huge, the view zooms out to fit), click to add points, drag to move them, select one and press <kbd>Del</kbd> to remove it, <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo. Where the track crosses itself, use the Crossings tool to pick a flat crossing or an overpass (a bridge, so cars on the two roads never meet).</p><p>Ghost car: set CPU rivals to 0 and switch it on to race your fastest lap on that track.</p></div>
+ <div class="k"><h3>RACE KEYS</h3><p><kbd>Enter</kbd> start <kbd>P</kbd>/<kbd>Esc</kbd> pause <kbd>Q</kbd> quit (paused)</p><p><kbd>M</kbd> mute <kbd>3</kbd> view: 3D / Follow / 2D <kbd>F</kbd> full screen <kbd>H</kbd> show/hide controls. Lift off before corners — and steer clear of the oil (or switch it off in the setup).</p><p>Drive between the blue flags in every corner, or that lap won't count.</p><p>Track editor (shown top-down): pick a map size (Normal, Large or Huge, the view zooms out to fit), click to add points, drag to move them, select one and press <kbd>Del</kbd> to remove it, <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo. Where the track crosses itself, use the Crossings tool to pick a flat crossing or an overpass (a bridge, so cars on the two roads never meet). Load 3D map (.glb) puts the track on hills and trees made in Blender (see maps/README.md).</p><p>Ghost car: set CPU rivals to 0 and switch it on to race your fastest lap on that track.</p></div>
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="./game.js"></script>
 </body></html>

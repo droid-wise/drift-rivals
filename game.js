@@ -76,7 +76,7 @@ const passed=(c,L)=>{let k=0;for(const g of GATES)if(c.gates.get(g)===L)k++;retu
 
 let curSeed=5;
 function build(tr,sd,forceOil){
- WS=[1,1.5,2].includes(tr.size)?tr.size:1;WW=W*WS;WH=H*WS;Z=1/WS;
+ WS=[1,1.5,2].includes(tr.size)?tr.size:1;WW=W*WS;WH=H*WS;Z=1/WS;mapUse(tr);
  const p=tr.ctrl,n=p.length,raw=[];
  for(let i=0;i<n;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n],d=p[(i+2)%n];for(let k=0;k<24;k++){const t=k/24;raw.push([cr(a[0],b[0],c[0],d[0],t),cr(a[1],b[1],c[1],d[1],t)])}}
  S=[raw[0].slice()];let acc=0,next=STEP;
@@ -145,7 +145,11 @@ function secPath(g,k0,k1){for(let t=k0;t<=k1;t++){const q=S[(t+N)%N];if(t===k0)g
 function bridgeDeck(g,r,tar,st){st(2*HW+18,'#55575e',null,r);st(2*HW+12,'#cfccc2',null,r);st(2*HW+12,'#a9a69c',[4,10],r);st(2*HW,tar,null,r);st(2,'rgba(255,255,255,.5)',[20,24],r)}
 function paint(sd){
  seed=sd;const g=bg.getContext('2d');g.setTransform(BR,0,0,BR,0,0);paintBase(g);TREES=[];
- for(let k=0;k<300*WS*WS;k++){const x=16+rnd()*(WW-32),y=16+rnd()*(WH-32),r=9+rnd()*11;if(near(x,y).d<HW+46+r)continue;TREES.push([x,y,r]);
+ /* 3D map: hill shading over the painted circuit, and the footprints of its solid objects. A map that brings its own
+    trackside objects replaces the generated trees. */
+ if(HM){g.save();g.globalCompositeOperation='overlay';g.imageSmoothingEnabled=true;g.drawImage(HM.shade,0,0,(HM.gw-1)*HCS,(HM.gh-1)*HCS);g.restore();
+  g.lineJoin='round';for(const s of HM.sol){g.beginPath();s.p.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle='rgba(0,0,0,.25)';g.save();g.translate(4,5);g.fill();g.restore();g.fillStyle='#5b5146';g.fill();g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=1.5;g.stroke()}}
+ if(!(HM&&HM.props))for(let k=0;k<300*WS*WS;k++){const x=16+rnd()*(WW-32),y=16+rnd()*(WH-32),r=9+rnd()*11;if(near(x,y).d<HW+46+r)continue;TREES.push([x,y,r]);
   g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.arc(x+5,y+6,r,0,7);g.fill();g.fillStyle='#22592a';g.beginPath();g.arc(x,y,r,0,7);g.fill();
   g.fillStyle='#2f7a33';g.beginPath();g.arc(x-r*.25,y-r*.25,r*.66,0,7);g.fill();g.fillStyle='rgba(255,255,255,.09)';g.beginPath();g.arc(x-r*.4,y-r*.4,r*.3,0,7);g.fill()}
  flags(g);gateOK();gDirty=true;sceneDirty=true;
@@ -216,7 +220,9 @@ function setup(demo){
 }
 const raceActive=()=>state==='count'||state==='race';
 function lockDeck(locked){const deck=$('#deck');deck.inert=locked;deck.classList.toggle('lock',locked)}
-function start(){if(raceActive())return;if(document.activeElement)document.activeElement.blur();cfg.laps=cfg.lapsSel||clamp(cfg.lapsC|0||1,1,99);audio();setup(false);G=cfg.ghost&&cfg.cpu===0&&ghosts[tk(cfg.track)]?ghosts[tk(cfg.track)]:null;gT0=-1;gSpr=null;killGhost();$('#recs').classList.remove('on');state='count';countT=3;lastBeep=4;$('#res').classList.remove('on');lockDeck(true);engines(true);if(document.activeElement)document.activeElement.blur();const r=$('.screen').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)$('.screen').scrollIntoView({block:'nearest',behavior:'smooth'})}
+function start(){if(raceActive())return;
+ /* A track with a 3D map waits for the map to finish loading, so the cars never jump onto the hills mid-race. */
+ {const t=allT()[cfg.track],k=t&&t.map&&t.map.k;if(k&&MAPOK()&&mapBad!==k&&!(MAP&&MAP.k===k)){if(!mapWait){mapWait=1;hud();mapFetch(k).then(()=>{mapWait=0;start()})}return}}if(document.activeElement)document.activeElement.blur();cfg.laps=cfg.lapsSel||clamp(cfg.lapsC|0||1,1,99);audio();setup(false);G=cfg.ghost&&cfg.cpu===0&&ghosts[tk(cfg.track)]?ghosts[tk(cfg.track)]:null;gT0=-1;gSpr=null;killGhost();$('#recs').classList.remove('on');state='count';countT=3;lastBeep=4;$('#res').classList.remove('on');lockDeck(true);engines(true);if(document.activeElement)document.activeElement.blur();const r=$('.screen').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)$('.screen').scrollIntoView({block:'nearest',behavior:'smooth'})}
 function toMenu(){state='menu';engines(false);$('#res').classList.remove('on');lockDeck(false);setup(true)}
 
 const keys=new Set(),codes=new Set(),touch=[0,0,0,0];
@@ -268,13 +274,18 @@ function phys(c,u,dt){
  const cb=Math.cos(c.a),sb=Math.sin(c.a),rx=c.x-cb*9,ry=c.y-sb*9,ox=-sb*7,oy=cb*7,w1=[rx+ox,ry+oy],w2=[rx-ox,ry-oy];
  const slide=Math.abs(vr);c.skid=(slide>55||(u.brake&&vf>120))&&!oil;c.sq=oil||surf!==0?0:Math.max(clamp((slide-45)/180,0,1),u.brake&&vf>120?.55:0);c.scr=surf===1&&sp>40?clamp((slide+sp*.15)/220,0,1):0;
  if(c.skid&&c.pw&&!(c.h>2)){sk.strokeStyle=surf===2?'rgba(70,45,15,.35)':'rgba(12,12,12,.3)';sk.lineWidth=3;sk.beginPath();sk.moveTo(c.pw[0][0],c.pw[0][1]);sk.lineTo(w1[0],w1[1]);sk.moveTo(c.pw[1][0],c.pw[1][1]);sk.lineTo(w2[0],w2[1]);sk.stroke();gDirty=true;
-  if((slide>110||c.slip>.4)&&rnd()<.3+c.slip*.4&&parts.length<260)parts.push({x:rx,y:ry,h:c.h||0,vx:(rnd()-.5)*30,vy:(rnd()-.5)*30,life:1,r:4,a:.45,col:surf===2?'#8a6a3a':'#d8d8d8'})}
- if(surf===2&&sp>70&&rnd()<.2&&parts.length<260)parts.push({x:rx,y:ry,vx:-c.vx*.1,vy:-c.vy*.1,life:1,r:3,a:.6,col:'#6b4a22'});
+  if((slide>110||c.slip>.4)&&rnd()<.3+c.slip*.4&&parts.length<260)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:(rnd()-.5)*30,vy:(rnd()-.5)*30,life:1,r:4,a:.45,col:surf===2?'#8a6a3a':'#d8d8d8'})}
+ if(surf===2&&sp>70&&rnd()<.2&&parts.length<260)parts.push({x:rx,y:ry,h:c.gz||0,vx:-c.vx*.1,vy:-c.vy*.1,life:1,r:3,a:.6,col:'#6b4a22'});
+  /* 3D map: gravity pulls the car down the slope it is on. */
+ if(HM){const g1=GH(c.x+HCS,c.y)-GH(c.x-HCS,c.y),g2=GH(c.x,c.y+HCS)-GH(c.x,c.y-HCS);c.vx-=GSL*g1/(2*HCS)*dt;c.vy-=GSL*g2/(2*HCS)*dt}
  c.pw=[w1,w2];const ox0=c.x,oy0=c.y;c.x+=c.vx*dt;c.y+=c.vy*dt;
  if(FLAGPOS)for(const f of FLAGPOS){if(Math.abs(c.x-f[2])>40||Math.abs(c.y-f[3])>40)continue;
   for(const o of[-9,9]){const ca2=Math.cos(c.a),sa2=Math.sin(c.a),px=c.x+ca2*o,py=c.y+sa2*o,dx=px-f[2],dy=py-f[3],d=Math.hypot(dx,dy);
    if(d<13&&d>.01){const nx=dx/d,ny=dy/d;c.x+=nx*(13-d);c.y+=ny*(13-d);const vn=c.vx*nx+c.vy*ny;
     if(vn<0){c.vx-=1.5*vn*nx;c.vy-=1.5*vn*ny;c.vx*=.9;c.vy*=.9;c.a+=(ca2*o*ny-sa2*o*nx)*(-vn)*.00025;bump(c,-vn)}}}}
+ /* Solid objects of a 3D map: both ends of the car bounce off their footprint, like the flag poles. */
+ if(HM&&HM.sol.length&&!(c.h>3)){const gz=GH(c.x,c.y);for(const o of[-9,9]){const ca2=Math.cos(c.a),sa2=Math.sin(c.a),hit=solidHit(c.x+ca2*o,c.y+sa2*o,8,gz);if(!hit)continue;const[nx,ny,pen]=hit;c.x+=nx*pen;c.y+=ny*pen;const vn=c.vx*nx+c.vy*ny;
+  if(vn<0){c.vx-=1.5*vn*nx;c.vy-=1.5*vn*ny;c.vx*=.9;c.vy*=.9;c.a+=(ca2*o*ny-sa2*o*nx)*(-vn)*.00025;bump(c,-vn)}}}
  const m=near(c.x,c.y);
   c.x=clamp(c.x,12,WW-12);c.y=clamp(c.y,12,WH-12);
  const uw=x=>x>N/2?x-N:x<-N/2?x+N:x;let i=m.i;if(Math.abs(uw(i-c.idx))>30)i=local(c);const d=uw(i-c.idx);if(FLAGPOS){const dn=c.dist+d;for(let q=0;q+1<FLAGPOS.length;q+=2){const A=FLAGPOS[q],B=FLAGPOS[q+1],g=A[0];
@@ -285,7 +296,7 @@ function phys(c,u,dt){
  c.idx=i;c.dist+=d;
  /* Overpasses: a car on the raised road is held on the deck by its parapets; a car on any other road bounces off the
     sides of the ramps. Cars on different levels never touch (see collide). */
- c.up=UPB[i]>=0;c.h=hAt(i,c.x,c.y);
+ c.up=UPB[i]>=0;c.h=hAt(i,c.x,c.y);c.gz=GH(c.x,c.y);
  const wall=(px,py,nx,ny,pen)=>{c.x+=nx*pen;c.y+=ny*pen;const vn=c.vx*nx+c.vy*ny;if(vn<0){c.vx-=1.5*vn*nx;c.vy-=1.5*vn*ny;c.vx*=.94;c.vy*=.94;bump(c,-vn)}};
  if(c.h>3){const q=S[i],nx=-Math.sin(AN[i]),ny=Math.cos(AN[i]),lat=nx*(c.x-q[0])+ny*(c.y-q[1]),lim=HW-9;if(Math.abs(lat)>lim){const sg=Math.sign(lat);wall(0,0,-nx*sg,-ny*sg,Math.abs(lat)-lim)}}
  else if(BRG){const r=near(c.x,c.y),e=ELV[r.i];if(e>6&&e<BH-.5&&cdist(r.i,i)>30&&r.d<HW+8&&r.d>.01){const q=S[r.i];wall(0,0,(c.x-q[0])/r.d,(c.y-q[1])/r.d,HW+8-r.d)}}
@@ -437,45 +448,48 @@ function carModel(look,paintC,ghost){
  return root}
 function sceneBuild(){sceneDirty=false;
  paintGround();ground.scale.set(WS,1,WS);ground.position.set(WW/2,0,WH/2);outer.position.set(WW/2,-.6,WH/2);
+ /* 3D map: its terrain takes the painted ground texture and stands in for the flat ground plane. */
+ {const on=!!(HM&&MAP&&MAP.k===HM.k&&mapG);ground.visible=!on;if(mapG){if(on){for(const m of MAP.terr)m.material=ground.material;if(mapG.parent!==scn)scn.add(mapG)}else if(mapG.parent)scn.remove(mapG)}
+  if(on)outer.position.y=Math.min(-.6,HM.lo-1)}
  sun.position.set(WW/2-320*WS,820*WS,WH/2-560*WS);sun.target.position.set(WW/2,0,WH/2);sun.target.updateMatrixWorld();
  {const sc=sun.shadow.camera,e=Math.max(WW,WH)*.62+140;sc.left=-e;sc.right=e;sc.top=e;sc.bottom=-e;sc.far=3000*WS;sc.updateProjectionMatrix()}
  if(deco){scn.remove(deco);disposeTree(deco)}deco=new T.Group();scn.add(deco);
  const dm=new T.Object3D(),n=TREES.length,col=new T.Color();
  if(n){const fm=new T.MeshPhongMaterial({color:0xffffff,shininess:6,specular:0x111111,flatShading:true});
   const trunk=new T.InstancedMesh(new T.CylinderGeometry(.7,1,1,5),mat('#5a3a1e',4),n),f1=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),fm,n),f2=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),fm,n);
-  TREES.forEach(([x,y,r],i)=>{const h=r*.7;
-   dm.position.set(x,h/2,y);dm.rotation.set(0,0,0);dm.scale.set(r*.22,h,r*.22);dm.updateMatrix();trunk.setMatrixAt(i,dm.matrix);
-   dm.position.set(x,h+r*.75,y);dm.rotation.set(Math.random(),Math.random()*6,Math.random());dm.scale.set(r,r*.95,r);dm.updateMatrix();f1.setMatrixAt(i,dm.matrix);
-   dm.position.set(x-r*.25,h+r*1.45,y-r*.2);dm.scale.set(r*.62,r*.6,r*.62);dm.updateMatrix();f2.setMatrixAt(i,dm.matrix);
+  TREES.forEach(([x,y,r],i)=>{const h=r*.7,gy=HM?GH(x,y)-1:0;
+   dm.position.set(x,gy+h/2,y);dm.rotation.set(0,0,0);dm.scale.set(r*.22,h,r*.22);dm.updateMatrix();trunk.setMatrixAt(i,dm.matrix);
+   dm.position.set(x,gy+h+r*.75,y);dm.rotation.set(Math.random(),Math.random()*6,Math.random());dm.scale.set(r,r*.95,r);dm.updateMatrix();f1.setMatrixAt(i,dm.matrix);
+   dm.position.set(x-r*.25,gy+h+r*1.45,y-r*.2);dm.scale.set(r*.62,r*.6,r*.62);dm.updateMatrix();f2.setMatrixAt(i,dm.matrix);
    col.set(i%3?'#2a6a2e':'#22592a');f1.setColorAt(i,col);col.set(i%2?'#3d8f3a':'#33803a');f2.setColorAt(i,col)});
   for(const m of[trunk,f1,f2]){m.castShadow=true;m.receiveShadow=true;deco.add(m)}}
- for(const f of FLAGPOS||[]){const g=new T.Group();g.position.set(f[2],0,f[3]);g.rotation.y=-AN[f[0]]+Math.PI;
+ for(const f of FLAGPOS||[]){const g=new T.Group();g.position.set(f[2],GH(f[2],f[3]),f[3]);g.rotation.y=-AN[f[0]]+Math.PI;
   const parts3=[[new T.CylinderGeometry(3,3.4,1,8),'#333333',10,.5,0],[new T.CylinderGeometry(.8,.8,26,6),'#e8e8e8',50,13,0],[new T.BoxGeometry(13,7.5,.7),'#1f5fe0',40,21.8,6.6],[new T.SphereGeometry(1.4,6,4),'#dddddd',60,26.4,0]];
   for(const[geo,c,s,y,x]of parts3){const m=new T.Mesh(geo,mat(c,s));m.position.set(x,y,0);m.castShadow=true;g.add(m)}
   deco.add(g)}
  {const segs=[];for(let x=0;x<WW;x+=25){segs.push([x+12.5,3,0,x/25]);segs.push([x+12.5,WH-3,0,x/25])}for(let y=25;y<WH-25;y+=25){segs.push([3,y+12.5,1,y/25]);segs.push([WW-3,y+12.5,1,y/25])}
   const wm=new T.MeshPhongMaterial({color:0xffffff,shininess:30,flatShading:true}),bm=new T.InstancedMesh(new T.BoxGeometry(25,7,6),wm,segs.length);
-  segs.forEach(([x,z,r,k],i)=>{dm.position.set(x,3.5,z);dm.rotation.set(0,r?Math.PI/2:0,0);dm.scale.set(1,1,1);dm.updateMatrix();bm.setMatrixAt(i,dm.matrix);col.set(k%2?'#f4f4f4':'#d63a2a');bm.setColorAt(i,col)});
+  segs.forEach(([x,z,r,k],i)=>{dm.position.set(x,3.5+GH(x,z),z);dm.rotation.set(0,r?Math.PI/2:0,0);dm.scale.set(1,1,1);dm.updateMatrix();bm.setMatrixAt(i,dm.matrix);col.set(k%2?'#f4f4f4':'#d63a2a');bm.setColorAt(i,col)});
   bm.castShadow=true;bm.receiveShadow=true;deco.add(bm)}
  for(const x of XS)if(x.up>=0)deco.add(bridge3D(x));
  fitCam()}
 /* An overpass deck: a slab with parapets swept along the raised road, on two piers either side of the road below. */
 function bridge3D(x){const L=x.P+BRM,g=new T.Group(),pos=[],col=[],C=new T.Color(),
   prof=[[-HW-7,5,'#c9c6bc'],[-HW-3,5,'#b5b2a8'],[-HW-3,0,'#4a4d55'],[HW+3,0,'#b5b2a8'],[HW+3,5,'#c9c6bc'],[HW+7,5,'#9b988f'],[HW+7,-6,'#8a877f'],[-HW-7,-6,'#9b988f']];
- const ring=k=>{const q=S[(k+N)%N],a=AN[(k+N)%N],nx=-Math.sin(a),ny=Math.cos(a),e=ELV[(k+N)%N];return prof.map(([l,o])=>[q[0]+nx*l,Math.max(0,e+o),q[1]+ny*l])};
+ const ring=k=>{const q=S[(k+N)%N],a=AN[(k+N)%N],nx=-Math.sin(a),ny=Math.cos(a),e=ELV[(k+N)%N],gq=GH(q[0],q[1]);return prof.map(([l,o])=>[q[0]+nx*l,gq+Math.max(0,e+o),q[1]+ny*l])};
  let A=ring(x.up-L);for(let t=-L+1;t<=L;t++){const B=ring(x.up+t);for(let m=0;m<prof.length;m++){const n=(m+1)%prof.length,v=[A[m],B[m],A[n],A[n],B[m],B[n]];C.set(prof[m][2]);for(const p of v){pos.push(p[0],p[1],p[2]);col.push(C.r,C.g,C.b)}}A=B}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.computeVertexNormals();
  const deck=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,shininess:8,specular:0x111111,flatShading:true,side:T.DoubleSide}));deck.castShadow=true;deck.receiveShadow=true;g.add(deck);
  const lo=S[x.lo],la=AN[x.lo],lnx=-Math.sin(la),lny=Math.cos(la);
  for(const sd of[-1,1])for(let t=0;t<=x.P;t++){const k=(x.up+sd*t+N)%N,q=S[k];if(Math.abs(lnx*(q[0]-lo[0])+lny*(q[1]-lo[1]))<HW+40)continue;
-  const h=ELV[k]-6,pier=new T.Mesh(new T.BoxGeometry(10,h,2*HW+2),mat('#a9a69c',6));pier.position.set(q[0],h/2,q[1]);pier.rotation.y=-AN[k];pier.castShadow=true;pier.receiveShadow=true;g.add(pier);break}
+  const h=ELV[k]-6,pier=new T.Mesh(new T.BoxGeometry(10,h,2*HW+2),mat('#a9a69c',6));pier.position.set(q[0],GH(q[0],q[1])+h/2,q[1]);pier.rotation.y=-AN[k];pier.castShadow=true;pier.receiveShadow=true;g.add(pier);break}
  return g}
 /* Frame the whole circuit: aim the iso camera, then size the orthographic box around the track, kerbs and flags. */
 function fitCam(){const D=2400*WS;cam.far=6000*WS;cam.position.set(WW/2-D*Math.cos(ELEV)*Math.SQRT1_2,D*Math.sin(ELEV),WH/2+D*Math.cos(ELEV)*Math.SQRT1_2);
  cam.up.set(0,1,0);cam.lookAt(WW/2,0,WH/2);cam.updateMatrixWorld();
  const v=new T.Vector3();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const add=(x,h,z)=>{v.set(x,h,z).applyMatrix4(cam.matrixWorldInverse);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)};
- for(let i=0;i<N;i+=3){const a=AN[i],nx=-Math.sin(a),ny=Math.cos(a),r=HW+34;for(const sd of[-1,1]){const px=clamp(S[i][0]+nx*r*sd,0,WW),py=clamp(S[i][1]+ny*r*sd,0,WH);add(px,0,py);add(px,22,py)}}
- for(const f of FLAGPOS||[])add(f[2],30,f[3]);
+ for(let i=0;i<N;i+=3){const a=AN[i],nx=-Math.sin(a),ny=Math.cos(a),r=HW+34;for(const sd of[-1,1]){const px=clamp(S[i][0]+nx*r*sd,0,WW),py=clamp(S[i][1]+ny*r*sd,0,WH);const gq=GH(px,py);add(px,gq,py);add(px,22+gq,py)}}
+ for(const f of FLAGPOS||[])add(f[2],30+GH(f[2],f[3]),f[3]);
  let w=x1-x0,h=y1-y0;x0-=w*.03;x1+=w*.03;y0-=h*.03;y1+=h*.05;w=x1-x0;h=y1-y0;
  if(w/h<1.5){const d=(h*1.5-w)/2;x0-=d;x1+=d}else{const d=(w/1.5-h)/2;y0-=d;y1+=d}
  cam.left=x0;cam.right=x1;cam.top=y1;cam.bottom=y0;cam.updateProjectionMatrix();PXS=W/(x1-x0)}
@@ -489,13 +503,17 @@ function sync3D(){
  const now=performance.now();if(gDirty&&now-gLast>60*WS*WS){gLast=now;gDirty=false;gc.drawImage(gbase,0,0);gc.drawImage(skid,0,0,WW,WH);gTex.needsUpdate=true}
  const live=new Set();
  for(const c of cars){if(!c.m){c.m=carModel(c.look,c.paint,false);carsG.add(c.m)}live.add(c.m);
-  c.m.position.set(c.x,c.h||0,c.y);c.m.rotation.order='YZX';c.m.rotation.y=-c.a;
-  {const k=c.idx|0,sl=c.up&&N?(ELV[(k+1)%N]-ELV[(k+N-1)%N])/(2*STEP):0;c.m.rotation.z=Math.atan(sl*Math.cos(c.a-AN[k]||0))}
+  /* 3D map: height and tilt from four points around the car, as if its wheels rest on the ground. */
+  let cy=c.h||0,tp=0,rl=0;if(HM){const cb=Math.cos(c.a),sb=Math.sin(c.a),hF=GH(c.x+cb*10,c.y+sb*10),hB=GH(c.x-cb*10,c.y-sb*10),hR=GH(c.x-sb*7,c.y+cb*7),hL=GH(c.x+sb*7,c.y-cb*7);
+   cy+=Math.max((hF+hB)/2,(hR+hL)/2,GH(c.x,c.y));tp=Math.atan((hF-hB)/20);rl=-Math.atan((hR-hL)/14)}
+  c.tp=(c.tp||0)+(tp-(c.tp||0))*.35;c.tr=(c.tr||0)+(rl-(c.tr||0))*.35;
+  c.m.position.set(c.x,cy,c.y);c.m.rotation.order='YZX';c.m.rotation.y=-c.a;c.m.rotation.x=c.tr;
+  {const k=c.idx|0,sl=c.up&&N?(ELV[(k+1)%N]-ELV[(k+N-1)%N])/(2*STEP):0;c.m.rotation.z=Math.atan(sl*Math.cos(c.a-AN[k]||0))+c.tp}
   const vr=-c.vx*Math.sin(c.a)+c.vy*Math.cos(c.a),tr=clamp(vr/520,-.13,.13)*(c.look===4?.4:1);c.roll=(c.roll||0)+(tr-(c.roll||0))*.25;c.m.userData.body.rotation.x=c.roll}
  for(const m of carsG.children.slice())if(!live.has(m)){carsG.remove(m);disposeTree(m)}
  ghostXY=null;
  if(G&&gT0>=0&&state==='race'){const f=(raceT-gT0)*20,i=Math.floor(f),n=G.f.length/3;if(i<n-1){const a=G.f,j=i*3,u=f-i,x=a[j]+(a[j+3]-a[j])*u,y=a[j+1]+(a[j+4]-a[j+1])*u,an=a[j+2]/100+wrap(a[j+5]/100-a[j+2]/100)*u;
-  if(!ghostM){ghostM=carModel(G.look>=0?G.look:1,G.look>=0?G.paint:'#dfe8ff',true);scn.add(ghostM)}gI=gI<0?near(x,y).i:localAt(x,y,gI);ghostM.position.set(x,hAt(gI,x,y),y);ghostM.rotation.y=-an;ghostXY=[x,y]}}
+  if(!ghostM){ghostM=carModel(G.look>=0?G.look:1,G.look>=0?G.paint:'#dfe8ff',true);scn.add(ghostM)}gI=gI<0?near(x,y).i:localAt(x,y,gI);ghostM.position.set(x,hAt(gI,x,y)+GH(x,y),y);ghostM.rotation.y=-an;ghostXY=[x,y]}}
  if(!ghostXY)gI=-1;
  if(ghostM)ghostM.visible=!!ghostXY}
 /* Follow camera (view 2): a perspective chase cam above and behind player 1's car, in the spirit of the DOS game
@@ -508,10 +526,10 @@ function updFollow(){if(!pcam)pcam=new T.PerspectiveCamera(55,1.5,5,4000);
  if(t!==fTgt){fTgt=t;fYaw=t.a;fx=t.x;fy=t.y}
  fYaw+=wrap(t.a-fYaw)*Math.min(1,dt*3.2);fx+=(t.x-fx)*Math.min(1,dt*14);fy+=(t.y-fy)*Math.min(1,dt*14);
  const cb=Math.cos(fYaw),sb=Math.sin(fYaw);
- fh+=((t.h||0)-fh)*Math.min(1,dt*8);
- pcam.position.set(fx-cb*88,72+fh,fy-sb*88);pcam.lookAt(fx+cb*125,10+fh,fy+sb*125);pcam.updateMatrixWorld()}
+ fh+=((t.h||0)+(t.gz||0)-fh)*Math.min(1,dt*8);
+ pcam.position.set(fx-cb*88,Math.max(72+fh,GH(fx-cb*88,fy-sb*88)+34),fy-sb*88);pcam.lookAt(fx+cb*125,10+fh,fy+sb*125);pcam.updateMatrixWorld()}
 function scaleAt(x,y){const a=proj(x-5,y,1),b=proj(x+5,y,1),c=proj(x,y-5,1),d=proj(x,y+5,1);if(!a||!b||!c||!d)return 0;return Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/10}
-function gRing(x,y,r){let up=true;cx.beginPath();for(let k=0;k<=28;k++){const q=proj(x+Math.cos(k/28*6.2832)*r,y+Math.sin(k/28*6.2832)*r,0);if(!q){up=true;continue}if(up)cx.moveTo(q[0],q[1]);else cx.lineTo(q[0],q[1]);up=false}cx.stroke()}
+function gRing(x,y,r){let up=true;cx.beginPath();for(let k=0;k<=28;k++){const px=x+Math.cos(k/28*6.2832)*r,py=y+Math.sin(k/28*6.2832)*r,q=proj(px,py,GH(px,py));if(!q){up=true;continue}if(up)cx.moveTo(q[0],q[1]);else cx.lineTo(q[0],q[1]);up=false}cx.stroke()}
 function render3D(){
  sync3D();actCam=cam;if(cfg.view===2){updFollow();if(pcam&&fTgt)actCam=pcam}const fo=actCam!==cam;scn.fog=fo?FOG:null;scn.background=fo?SKY:null;ren.render(scn,actCam);
  cx.setTransform(R,0,0,R,0,0);cx.clearRect(0,0,W,H);
@@ -520,16 +538,101 @@ function render3D(){
   for(let q=0;q+1<FLAGPOS.length;q+=2){const g=FLAGPOS[q][0],FA=FLAGPOS[q],FB=FLAGPOS[q+1];
    hs.forEach((c,k)=>{if(cfg.cpRings&&!c.fin&&c.done>=0&&c.gates.get(g)===c.done){cx.strokeStyle=k?'rgba(90,160,255,.95)':'rgba(70,235,110,.95)';cx.lineWidth=3;for(const f of[FA,FB])gRing(f[2],f[3],(11+k*5)*1.2)}
     if(c.miss>0&&c.missG&&c.missG.includes(g)&&(performance.now()/160|0)%2){cx.strokeStyle='#ff3b2f';cx.lineWidth=4;for(const f of[FA,FB])gRing(f[2],f[3],24);
-     const A=proj(FA[2],FA[3],0),B=proj(FB[2],FB[3],0);if(A&&B){cx.setLineDash([6,6]);cx.lineWidth=2;cx.beginPath();cx.moveTo(A[0],A[1]);cx.lineTo(B[0],B[1]);cx.stroke();cx.setLineDash([])}}})}}
- if(ghostXY){const q=proj(ghostXY[0],ghostXY[1],24+(gI>=0?hAt(gI,ghostXY[0],ghostXY[1]):0));if(q){cx.globalAlpha=.8;txt('GHOST '+fmt(G.t),q[0],q[1]-4,8,'#cfe3ff');cx.globalAlpha=1}}
- for(const c of cars)if(c.flT>0){const cb=Math.cos(c.a),sb=Math.sin(c.a),ex=c.x-cb*16.5-sb*4.5,ey=c.y-sb*16.5+cb*4.5,p0=proj(ex,ey,4+(c.h||0)),p1=proj(ex+cb*10,ey+sb*10,4+(c.h||0));if(!p0||!p1)continue;const fs=Math.hypot(p1[0]-p0[0],p1[1]-p0[1])/10;
+     const A=proj(FA[2],FA[3],GH(FA[2],FA[3])),B=proj(FB[2],FB[3],GH(FB[2],FB[3]));if(A&&B){cx.setLineDash([6,6]);cx.lineWidth=2;cx.beginPath();cx.moveTo(A[0],A[1]);cx.lineTo(B[0],B[1]);cx.stroke();cx.setLineDash([])}}})}}
+ if(ghostXY){const q=proj(ghostXY[0],ghostXY[1],24+GH(ghostXY[0],ghostXY[1])+(gI>=0?hAt(gI,ghostXY[0],ghostXY[1]):0));if(q){cx.globalAlpha=.8;txt('GHOST '+fmt(G.t),q[0],q[1]-4,8,'#cfe3ff');cx.globalAlpha=1}}
+ for(const c of cars)if(c.flT>0){const cb=Math.cos(c.a),sb=Math.sin(c.a),ex=c.x-cb*16.5-sb*4.5,ey=c.y-sb*16.5+cb*4.5,p0=proj(ex,ey,4+(c.h||0)+(c.gz||0)),p1=proj(ex+cb*10,ey+sb*10,4+(c.h||0)+(c.gz||0));if(!p0||!p1)continue;const fs=Math.hypot(p1[0]-p0[0],p1[1]-p0[1])/10;
   const k=Math.min(1,c.flT/.24),L=(12+16*c.flS)*k+5;cx.save();cx.translate(p0[0],p0[1]);cx.rotate(Math.atan2(p1[1]-p0[1],p1[0]-p0[0]));cx.scale(fs,fs);cx.globalCompositeOperation='lighter';
   const gl=cx.createRadialGradient(-3,0,0,-3,0,11*k+3);gl.addColorStop(0,'rgba(255,170,60,.55)');gl.addColorStop(1,'rgba(255,90,0,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(-3,0,11*k+3,0,7);cx.fill();
   const fg=cx.createLinearGradient(0,0,-L,0);fg.addColorStop(0,'rgba(140,190,255,.95)');fg.addColorStop(.22,'rgba(255,245,170,.95)');fg.addColorStop(.6,'rgba(255,140,30,.85)');fg.addColorStop(1,'rgba(255,50,0,0)');
   cx.fillStyle=fg;cx.beginPath();cx.moveTo(0,-2.2);cx.quadraticCurveTo(-L*.45,-4.5*k-2,-L,(Math.random()-.5)*2);cx.quadraticCurveTo(-L*.45,4.5*k+2,0,2.2);cx.closePath();cx.fill();cx.globalCompositeOperation='source-over';cx.restore()}
- for(const c of cars)if(c.human){const q=proj(c.x,c.y,22+(c.h||0));if(q)txt('P'+c.human,q[0],q[1]-6,10,c.human===1?'#ff6a5a':'#5aa0ff')}
+ for(const c of cars)if(c.human){const q=proj(c.x,c.y,22+(c.h||0)+(c.gz||0));if(q)txt('P'+c.human,q[0],q[1]-6,10,c.human===1?'#ff6a5a':'#5aa0ff')}
 }
 ON3D=init3D();if(!ON3D)$('#gl').style.display='none';
+
+/* ================= 3D MAPS (.glb from Blender) =================
+   A custom track can carry a 3D map: a .glb file whose objects are sorted by their name in Blender.
+     terrain...  ground the cars drive on. The game paints the circuit, grass and skid marks onto it from above.
+     solid...    trackside objects cars bounce off (trees, rocks, walls). The footprint is the outline of the object's lowest 1.5 m.
+     collider... like solid, but not drawn (invisible walls, or a simple stand-in for a detailed prop).
+     anything else is scenery: drawn, but cars pass through it.
+   Placement: 1 Blender metre = MPU game units, the Blender origin is the centre of the map, +X east, +Y north (up the screen).
+   A Normal map is 150 x 100 m, Large 225 x 150 m, Huge 300 x 200 m. The terrain is baked into a height grid (HM) once per
+   map and size: cars read their height and slope from it, as if casting a ray down. The .glb itself is kept in IndexedDB
+   (localStorage is too small), keyed by the track's map.k. */
+const MPU=8,HCS=4,GSL=300;
+let HM=null,MAPK=null,MAP=null,mapP=null,mapG=null,mapBad=null,mapWait=0;
+const MAPOK=()=>!!(T&&T.GLTFLoader&&window.indexedDB);
+const IDB={d:null,
+ open(){return this.d||(this.d=new Promise((ok,no)=>{const r=indexedDB.open('driftrivals',1);r.onupgradeneeded=()=>r.result.createObjectStore('maps');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
+ async run(mode,f){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction('maps',mode),q=f(t.objectStore('maps'));t.oncomplete=()=>ok(q.result);t.onerror=()=>no(t.error)})},
+ get(k){return this.run('readonly',s=>s.get(k))},put(k,v){return this.run('readwrite',s=>s.put(v,k))},del(k){return this.run('readwrite',s=>s.delete(k))},keys(){return this.run('readonly',s=>s.getAllKeys())}};
+/* Drop stored maps no saved track (and not the one open in the editor) uses any more. */
+function mapGC(){if(!MAPOK())return;const used=new Set(CUSTOM.map(t=>t.map&&t.map.k).filter(Boolean));if(state==='edit'&&ED.map)used.add(ED.map.k);
+ IDB.keys().then(ks=>{for(const k of ks)if(!used.has(k))IDB.del(k)}).catch(()=>{})}
+function parseGLB(buf){return new Promise((ok,no)=>{if(!MAPOK()){no(new Error('no loader'));return}try{new T.GLTFLoader().parse(buf,'',g=>ok(g.scene),no)}catch(e){no(e)}})}
+/* Sort the meshes of a loaded scene by name (the object's own name or any parent's). */
+function mapPrep(k,scene){const terr=[],solid=[],kill=[];let props=0;
+ scene.traverse(o=>{if(o.isLight||o.isCamera){kill.push(o);return}if(!o.isMesh)return;let kind='deco',own=o;
+  for(let p=o;p;p=p.parent){const n=(p.name||'').toLowerCase();own=p;if(/^(terrain|ground)/.test(n)){kind='terr';break}if(/^collider/.test(n)){kind='col';break}if(/^solid/.test(n)){kind='solid';break}}
+  o.userData.own=own;
+  o.castShadow=kind!=='terr';o.receiveShadow=true;
+  if(kind==='terr'){o.geometry=o.geometry.clone();terr.push(o)}else{if(kind!=='col')props++;if(kind!=='deco')solid.push(o);if(kind==='col')o.visible=false}});
+ for(const o of kill)if(o.parent)o.parent.remove(o);
+ return{k,scene,terr,solid,props}}
+function mapDrop(){if(!MAP)return;if(MAP.scene.parent)MAP.scene.parent.remove(MAP.scene);MAP.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==(ground&&ground.material))for(const m of[].concat(o.material))m.dispose()});MAP=null;HM=null}
+/* Pick the map for a track: bake it if it is already loaded, otherwise start loading it (mapReload redraws once it is in). */
+function mapUse(tr){const k=tr&&tr.map&&tr.map.k||null;MAPK=k;
+ if(!k||!MAPOK()){HM=null;return}
+ if(MAP&&MAP.k===k){if(!HM||HM.k!==k||HM.ws!==WS)mapBake();return}
+ HM=null;mapFetch(k)}
+function mapFetch(k){if(mapP&&mapP.k===k)return mapP;
+ const p=(async()=>{try{const r=await IDB.get(k);if(!r||!r.buf)throw new Error('map not stored');const sc=await parseGLB(r.buf);if(MAP)mapDrop();MAP=mapPrep(k,sc);if(mapBad===k)mapBad=null;if(MAPK===k)mapReload()}
+  catch(e){mapBad=k;console.warn('3D map could not be loaded',e)}finally{if(mapP===p)mapP=null}})();
+ p.k=k;return mapP=p}
+function mapReload(){if(state==='edit')edBuild();else if(state==='menu')setup(true);else{mapBake();paint(curSeed)}}
+/* Bake: rasterise every terrain triangle into a grid of heights (the top surface wins), give the terrain top-down UVs
+   so the painted circuit lands on it, and outline every solid object. */
+function mapBake(){if(!MAP)return;mapG=mapG||new T.Group();if(MAP.scene.parent!==mapG)mapG.add(MAP.scene);
+ mapG.position.set(WW/2,0,WH/2);mapG.scale.setScalar(MPU);mapG.updateMatrixWorld(true);
+ const gw=Math.ceil(WW/HCS)+1,gh=Math.ceil(WH/HCS)+1,d=new Float32Array(gw*gh).fill(-Infinity),v=new T.Vector3();let lo=Infinity,hi=-Infinity;
+ for(const m of MAP.terr){const P=m.geometry.attributes.position,I=m.geometry.index,n=I?I.count:P.count,X=new Float32Array(P.count*3),uv=new Float32Array(P.count*2);
+  for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);X[i*3]=v.x;X[i*3+1]=v.y;X[i*3+2]=v.z;uv[i*2]=v.x/WW;uv[i*2+1]=1-v.z/WH;if(v.y<lo)lo=v.y;if(v.y>hi)hi=v.y}
+  m.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));if(!m.geometry.attributes.normal)m.geometry.computeVertexNormals();
+  for(let t=0;t+2<n;t+=3){const a=(I?I.getX(t):t)*3,b=(I?I.getX(t+1):t+1)*3,c=(I?I.getX(t+2):t+2)*3,ax=X[a],az=X[a+2],bx=X[b],bz=X[b+2],qx=X[c],qz=X[c+2],den=(bz-qz)*(ax-qx)+(qx-bx)*(az-qz);
+   if(Math.abs(den)<1e-9)continue;
+   const i0=Math.max(0,Math.ceil(Math.min(ax,bx,qx)/HCS)),i1=Math.min(gw-1,Math.floor(Math.max(ax,bx,qx)/HCS)),j0=Math.max(0,Math.ceil(Math.min(az,bz,qz)/HCS)),j1=Math.min(gh-1,Math.floor(Math.max(az,bz,qz)/HCS));
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const px=i*HCS,pz=j*HCS,w1=((bz-qz)*(px-qx)+(qx-bx)*(pz-qz))/den,w2=((qz-az)*(px-qx)+(ax-qx)*(pz-qz))/den,w3=1-w1-w2;
+    if(w1<-1e-4||w2<-1e-4||w3<-1e-4)continue;const h=w1*X[a+1]+w2*X[b+1]+w3*X[c+1],k=j*gw+i;if(h>d[k])d[k]=h}}}
+ if(!isFinite(lo))lo=hi=0;for(let k=0;k<d.length;k++)if(d[k]===-Infinity)d[k]=lo;
+ /* One footprint per solid object, made from all its parts (a tree's trunk and leaves are one object). */
+ const sol=[],own=new Map();for(const m of MAP.solid){const k=m.userData.own||m;if(!own.has(k))own.set(k,[]);own.get(k).push(m)}
+ for(const ms of own.values()){const pts=[];let b=Infinity,top=-Infinity;
+  for(const m of ms){const P=m.geometry.attributes.position;for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);pts.push([v.x,v.z,v.y]);if(v.y<b)b=v.y;if(v.y>top)top=v.y}}
+  let s=pts.filter(p=>p[2]<b+1.5*MPU);if(s.length<3)s=pts;const h=hull2(s);if(h.length<3)continue;
+  const cx0=h.reduce((a,p)=>a+p[0],0)/h.length,cy0=h.reduce((a,p)=>a+p[1],0)/h.length;
+  const nrm=h.map((p,i)=>{const q=h[(i+1)%h.length],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;let nx=dy/l,ny=-dx/l;if(nx*((p[0]+q[0])/2-cx0)+ny*((p[1]+q[1])/2-cy0)<0){nx=-nx;ny=-ny}return[nx,ny]});
+  sol.push({p:h,n:nrm,b,top,x0:Math.min(...h.map(p=>p[0])),x1:Math.max(...h.map(p=>p[0])),y0:Math.min(...h.map(p=>p[1])),y1:Math.max(...h.map(p=>p[1]))})}
+ /* Hill shading for the flat 2D view and the editor: grey 128 is flat, lighter faces the north-west sun, darker faces away. */
+ const shc=document.createElement('canvas');shc.width=gw;shc.height=gh;const sq=shc.getContext('2d'),im=sq.createImageData(gw,gh),L=[-.5,-.6,.62],ll=Math.hypot(...L);
+ for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const k=j*gw+i,gx=(d[j*gw+Math.min(gw-1,i+1)]-d[j*gw+Math.max(0,i-1)])/(2*HCS),gy=(d[Math.min(gh-1,j+1)*gw+i]-d[Math.max(0,j-1)*gw+i])/(2*HCS),nl=Math.hypot(gx,gy,1);
+  const s=(-gx*L[0]-gy*L[1]+L[2])/nl/ll-L[2]/ll,g=clamp(128+s*650,30,230),o=k*4;im.data[o]=im.data[o+1]=im.data[o+2]=g;im.data[o+3]=255}
+ sq.putImageData(im,0,0);
+ HM={k:MAP.k,ws:WS,gw,gh,d,lo,hi,sol,props:MAP.props,shade:shc};sceneDirty=true}
+function hull2(pts){const p=pts.map(q=>[q[0],q[1]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr2=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+ for(const q of p){while(lo.length>=2&&cr2(lo[lo.length-2],lo[lo.length-1],q)<=1e-9)lo.pop();lo.push(q)}
+ for(let i=p.length-1;i>=0;i--){const q=p[i];while(up.length>=2&&cr2(up[up.length-2],up[up.length-1],q)<=1e-9)up.pop();up.push(q)}
+ lo.pop();up.pop();return lo.concat(up)}
+/* Terrain height under a world point, smoothed between grid samples. 0 on a flat track. */
+function GH(x,y){if(!HM)return 0;const fx=clamp(x/HCS,0,HM.gw-1.001),fy=clamp(y/HCS,0,HM.gh-1.001),i=fx|0,j=fy|0,u=fx-i,v=fy-j,d=HM.d,w=HM.gw,k=j*w+i;return(d[k]*(1-u)+d[k+1]*u)*(1-v)+(d[k+w]*(1-u)+d[k+w+1]*u)*v}
+/* A solid object a car corner (circle of radius r at px,py) runs into: [push x, push y, depth], or null. */
+function solidHit(px,py,r,gz){let best=null;if(!HM)return null;
+ for(const s of HM.sol){if(px<s.x0-r||px>s.x1+r||py<s.y0-r||py>s.y1+r||s.b>gz+16||s.top<gz)continue;
+  const P=s.p,n=P.length;let md=-1e9,mi=0,cd=1e9,qx=0,qy=0;
+  for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],sd=(px-a[0])*s.n[i][0]+(py-a[1])*s.n[i][1];if(sd>md){md=sd;mi=i}
+   const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy||1),0,1),ex=a[0]+dx*t,ey=a[1]+dy*t,dd=Math.hypot(px-ex,py-ey);if(dd<cd){cd=dd;qx=ex;qy=ey}}
+  let hit;if(md<=0)hit=[s.n[mi][0],s.n[mi][1],r-md];else if(cd<r&&cd>1e-6)hit=[(px-qx)/cd,(py-qy)/cd,r-cd];else continue;
+  if(!best||hit[2]>best[2])best=hit}
+ return best}
 
 /* A label at a world position, drawn at normal screen size whatever the map's zoom. */
 function wtxt(s,x,y,dy,size,col){cx.save();cx.setTransform(R,0,0,R,0,0);txt(s,x-V2.ox,y-V2.oy-dy,size,col);cx.restore()}
@@ -587,7 +690,7 @@ function hudOverlay(){
 const dash=$('#dash');
 function hud(){
  if(state==='edit'){dash.innerHTML=`<div class="msg">Track editor · ${ED.ctrl.length} points · lap length ${Math.round(N*STEP)} px · ${GATES.length} checkpoint corners</div>`;return}
- if(state==='menu'||!cars.some(c=>c.human)){dash.innerHTML=`<div class="msg">Pick your setup below, then hit START RACE. Lap record on ${esc(curName())}: ${best(tk(cfg.track))?fmt(best(tk(cfg.track))):'none yet'}.</div>`;return}
+ if(state==='menu'||!cars.some(c=>c.human)){if(mapWait){dash.innerHTML='<div class="msg">Loading the 3D map…</div>';return}dash.innerHTML=`<div class="msg">Pick your setup below, then hit START RACE. Lap record on ${esc(curName())}: ${best(tk(cfg.track))?fmt(best(tk(cfg.track))):'none yet'}.</div>`;return}
  dash.innerHTML=standings().map((c,i)=>`<div class="row${c.human?' me':''}"><b>${i+1}</b><i style="background:${c.col}"></i><span>${esc(c.name)}</span><span>LAP ${Math.max(1,Math.min(cfg.laps,c.done+1))}/${cfg.laps}${c.human&&!c.fin&&c.done>=0?' · CP '+passed(c,c.done)+'/'+GATES.length:''}</span><span>${c.fin?'FIN '+fmt(c.finT):'best '+fmt(c.best)}</span></div>`).join('')}
 
 let AC=null,master=null,muted=false,eng=[];
@@ -820,11 +923,11 @@ function kcHelp(){const K=cfg.kb,kb=c=>`<kbd>${esc(keyName(c))}</kbd>`;
 kcHelp();
 /* ---------- track editor ---------- */
 const DEF=[[260,200],[600,165],[940,200],[1030,400],[940,600],[600,635],[260,600],[170,400]];
-let ED={id:null,name:'',size:1,ctrl:DEF.map(p=>p.slice()),oil:[],xing:[]},edXSel=-1,edXPos=null,edSel=-1,edDrag=-1,edMoved=false,edTool='pt',edUndoS=[],edProb=[],edPend=0,edDelArm=0,edMsgT=null;
+let ED={id:null,name:'',size:1,ctrl:DEF.map(p=>p.slice()),oil:[],xing:[],map:null},edXSel=-1,edXPos=null,edSel=-1,edDrag=-1,edMoved=false,edTool='pt',edUndoS=[],edProb=[],edPend=0,edDelArm=0,edMsgT=null;
 function edPush(){edUndoS.push(JSON.stringify([ED.ctrl,ED.oil,ED.size,ED.xing]));if(edUndoS.length>60)edUndoS.shift()}
 function edUndo(){const v=edUndoS.pop();if(!v)return;const u=JSON.parse(v);ED.ctrl=u[0];ED.oil=u[1];ED.size=u[2]||1;ED.xing=u[3]||[];edSizeSync();edSel=-1;edBuild()}
 function edSizeSync(){for(const x of $('#edSize').children)x.setAttribute('aria-selected',String(+x.dataset.z===ED.size))}
-function edBuild(){edPend=0;build({ctrl:ED.ctrl,oilXY:ED.oil,size:ED.size,xing:ED.xing},4243,true);
+function edBuild(){edPend=0;build({ctrl:ED.ctrl,oilXY:ED.oil,size:ED.size,xing:ED.xing,map:ED.map},4243,true);edMapUI();
  /* Overpasses follow their crossing as points are dragged; one whose crossing has gone (the roads no longer cross) is dropped. */
  ED.xing=XS.filter(x=>x.up>=0).map(x=>[Math.round(x.x),Math.round(x.y),xdeg(AN[x.up])]);
  edXSel=-1;if(edXPos){let bd=80;XS.forEach((x,q)=>{const d=Math.hypot(x.x-edXPos[0],x.y-edXPos[1]);if(d<bd){bd=d;edXSel=q}})}edXPos=edXSel>=0?[XS[edXSel].x,XS[edXSel].y]:null;
@@ -859,11 +962,11 @@ function edShow(text,warn){const m=$('#edMsg');if(text){m.textContent=text;m.cla
  m.classList.toggle('warn',out.length>0);
  m.textContent=out.length?out.join(' '):'Looks good: '+GATES.length+' corners with checkpoint flags, lap length '+Math.round(N*STEP)+' px'+(XS.length?', '+XS.length+' crossing'+(XS.length>1?'s':'')+' ('+XS.filter(x=>x.up>=0).length+' overpass'+(XS.filter(x=>x.up>=0).length===1?'':'es')+')':'')+'. Drive between the flags or the lap won\'t count.';}
 function edOpen(){if(state==='race'||state==='count')return;const t=allT()[cfg.track];
- if(cfg.track>=TRACKS.length)edLoad({id:t.id,name:t.name,size:t.size,ctrl:t.ctrl,oil:t.oilXY||[],xing:t.xing});else edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});
+ if(cfg.track>=TRACKS.length)edLoad({id:t.id,name:t.name,size:t.size,ctrl:t.ctrl,oil:t.oilXY||[],xing:t.xing,map:t.map});else edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});
  state='edit';engines(false);cars=[];parts=[];$('#res').classList.remove('on');$('#recs').classList.remove('on');$('#setupSec').hidden=true;$('#editor').hidden=false;
  cv.style.cursor='crosshair';cv.style.touchAction='none';edBuild();const r=$('.screen').getBoundingClientRect();if(r.top<0)$('.screen').scrollIntoView({block:'start',behavior:'smooth'})}
-function edLoad(t){ED={id:t.id||null,name:t.name||'My track',size:[1,1.5,2].includes(t.size)?t.size:1,ctrl:t.ctrl.map(p=>[p[0]|0,p[1]|0]),oil:(t.oil||[]).map(p=>[p[0]|0,p[1]|0]),xing:(Array.isArray(t.xing)?t.xing:[]).map(p=>[p[0]|0,p[1]|0,p[2]|0])};edXSel=-1;edXPos=null;$('#edName').value=ED.name;edSel=-1;edUndoS=[];edDelArm=0;$('#edDelTrack').textContent='Delete this track';$('#edDelTrack').disabled=!ED.id;edSizeSync()}
-function edClose(){$('#editor').hidden=true;$('#setupSec').hidden=false;cv.style.cursor='';cv.style.touchAction='';edSel=-1;renderTracks();syncDeck();toMenu()}
+function edLoad(t){ED={id:t.id||null,name:t.name||'My track',size:[1,1.5,2].includes(t.size)?t.size:1,ctrl:t.ctrl.map(p=>[p[0]|0,p[1]|0]),oil:(t.oil||[]).map(p=>[p[0]|0,p[1]|0]),xing:(Array.isArray(t.xing)?t.xing:[]).map(p=>[p[0]|0,p[1]|0,p[2]|0]),map:t.map&&t.map.k?{k:String(t.map.k),name:String(t.map.name||'map.glb').slice(0,40)}:null};edXSel=-1;edXPos=null;$('#edName').value=ED.name;edSel=-1;edUndoS=[];edDelArm=0;$('#edDelTrack').textContent='Delete this track';$('#edDelTrack').disabled=!ED.id;edSizeSync()}
+function edClose(){$('#editor').hidden=true;$('#setupSec').hidden=false;cv.style.cursor='';cv.style.touchAction='';edSel=-1;renderTracks();syncDeck();toMenu();mapGC()}
 function edPt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*WW,(e.clientY-r.top)/r.height*WH]}
 function edInsertAt(x,y){const p=ED.ctrl,n=p.length;let bi=n,bd=1e12;for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1,t=clamp(((x-a[0])*dx+(y-a[1])*dy)/L,0,1),d=Math.hypot(a[0]+dx*t-x,a[1]+dy*t-y);if(d<bd){bd=d;bi=i+1}}return bi}
 cv.addEventListener('pointerdown',e=>{if(state!=='edit')return;e.preventDefault();const[x,y]=edPt(e),px=x,py=y;
@@ -887,20 +990,36 @@ $('#edStart').addEventListener('click',()=>{edPush();ED.ctrl.push(ED.ctrl.shift(
 $('#edRev').addEventListener('click',()=>{edPush();ED.ctrl.reverse();edSel=-1;edBuild()});
 $('#edNew').addEventListener('click',()=>{edPush();ED.ctrl=DEF.map(p=>[p[0]*ED.size,p[1]*ED.size]);ED.oil=[];ED.xing=[];edSel=-1;edBuild()});
 $('#edDup').addEventListener('click',()=>{const t=allT()[cfg.track];build(t,seedFor(cfg.track),true);const oil=OIL.map(o=>[Math.round(o.x),Math.round(o.y)]);
- edLoad({id:null,name:(t.name+' copy').slice(0,20),size:t.size,ctrl:t.ctrl,oil:t.oilXY||oil,xing:t.xing});edBuild();edShow('Copied '+t.name+'. Saving makes it a new track.')});
+ edLoad({id:null,name:(t.name+' copy').slice(0,20),size:t.size,ctrl:t.ctrl,oil:t.oilXY||oil,xing:t.xing,map:t.map});edBuild();edShow('Copied '+t.name+'. Saving makes it a new track.')});
 $('#edName').addEventListener('input',e=>{ED.name=e.target.value.slice(0,20)});
 function edSave(){const name=($('#edName').value.trim()||'My track').slice(0,20);const oil=ED.oil.filter(o=>near(o[0],o[1]).d<HW);
- const obj={id:ED.id||('c'+Date.now().toString(36)),name,ctrl:ED.ctrl.map(p=>[p[0]|0,p[1]|0]),oilXY:oil,size:ED.size};if(ED.xing.length)obj.xing=ED.xing.map(p=>p.slice());let reset=false;
+ const obj={id:ED.id||('c'+Date.now().toString(36)),name,ctrl:ED.ctrl.map(p=>[p[0]|0,p[1]|0]),oilXY:oil,size:ED.size};if(ED.xing.length)obj.xing=ED.xing.map(p=>p.slice());if(ED.map)obj.map={k:ED.map.k,name:ED.map.name};let reset=false;
  const i=CUSTOM.findIndex(t=>t.id===obj.id);
- if(i>=0){const o=CUSTOM[i];if(JSON.stringify([o.ctrl,o.oilXY,o.size||1,o.xing||[]])!==JSON.stringify([obj.ctrl,obj.oilXY,obj.size,obj.xing||[]])&&(recs[obj.id]||ghosts[obj.id])){delete recs[obj.id];delete ghosts[obj.id];saveRecs();saveGhost(obj.id);reset=true}CUSTOM[i]=obj}else CUSTOM.push(obj);
+ if(i>=0){const o=CUSTOM[i];if(JSON.stringify([o.ctrl,o.oilXY,o.size||1,o.xing||[],o.map?o.map.k:0])!==JSON.stringify([obj.ctrl,obj.oilXY,obj.size,obj.xing||[],obj.map?obj.map.k:0])&&(recs[obj.id]||ghosts[obj.id])){delete recs[obj.id];delete ghosts[obj.id];saveRecs();saveGhost(obj.id);reset=true}CUSTOM[i]=obj}else CUSTOM.push(obj);
  ED.id=obj.id;ED.oil=oil;ED.name=name;$('#edName').value=name;saveTracks();cfg.track=TRACKS.length+CUSTOM.findIndex(t=>t.id===obj.id);cfg.trackKey=obj.id;save();renderTracks();syncDeck();
- $('#edDelTrack').disabled=false;edBuild();edShow('Saved "'+name+'".'+(reset?' Its old lap records and ghost were cleared because the layout changed.':''))}
+ $('#edDelTrack').disabled=false;edBuild();mapGC();edShow('Saved "'+name+'".'+(reset?' Its old lap records and ghost were cleared because the layout changed.':''))}
 $('#edSave').addEventListener('click',edSave);
 $('#edRace').addEventListener('click',()=>{edSave();$('#editor').hidden=true;$('#setupSec').hidden=false;cv.style.cursor='';cv.style.touchAction='';edSel=-1;start()});
 $('#edClose').addEventListener('click',edClose);
 $('#edDelTrack').addEventListener('click',()=>{if(!ED.id)return;if(!edDelArm){edDelArm=1;$('#edDelTrack').textContent='Click again to delete';setTimeout(()=>{edDelArm=0;$('#edDelTrack').textContent='Delete this track'},3000);return}
  const id=ED.id;CUSTOM=CUSTOM.filter(t=>t.id!==id);delete recs[id];delete ghosts[id];saveRecs();saveGhost(id);saveTracks();cfg.track=0;cfg.trackKey=0;save();renderTracks();
- edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});edBuild();edShow('Track deleted.')});
+ edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});edBuild();mapGC();edShow('Track deleted.')});
+/* 3D map in the editor: read a .glb, check it has a terrain, keep it in IndexedDB and show it shaded under the track. */
+function edMapUI(){const has=!!ED.map,ok=MAPOK();$('#edMap').disabled=!ok;$('#edMapOff').disabled=!has;
+ $('#edMapNote').textContent=!ok?'3D maps need WebGL and the 3D loader, which did not load in this browser.':
+  !has?'No 3D map: the ground is flat. Load a .glb exported from Blender to race over hills (see maps/README.md).':
+  HM&&HM.k===ED.map.k?'3D map: '+ED.map.name+' · hills '+Math.round((HM.hi-HM.lo)/MPU*10)/10+' m high · '+HM.sol.length+' solid object'+(HM.sol.length===1?'':'s')+'. Shown shaded here; in 3D the cars follow its terrain. Track codes don\'t include the map.':
+  mapBad===ED.map.k?'3D map '+ED.map.name+' could not be loaded. Load it again.':'Loading 3D map '+ED.map.name+'…'}
+async function edMapFile(name,buf){if(!MAPOK()){edMapUI();return}
+ if(buf.byteLength>80e6){edShow('That file is over 80 MB. Decimate the terrain in Blender to make it smaller.',1);return}
+ edShow('Reading '+name+'…');let sc;try{sc=await parseGLB(buf)}catch(e){edShow('Could not read that file. In Blender use File > Export > glTF 2.0, format glTF Binary (.glb), without Draco compression.',1);return}
+ const info=mapPrep('',sc);if(!info.terr.length){sc.traverse(o=>{if(o.geometry)o.geometry.dispose()});edShow('No terrain in that file. Name the ground object "terrain" in Blender and export again.',1);return}
+ const k='m'+Date.now().toString(36);try{await IDB.put(k,{name,buf})}catch(e){edShow('This browser would not store the map (storage full or blocked).',1);return}
+ if(state!=='edit')return;if(MAP)mapDrop();info.k=k;MAP=info;mapBad=null;ED.map={k,name:String(name).slice(0,40)};edBuild();
+ edShow('Loaded '+name+'. Save the track to keep it.')}
+$('#edMap').addEventListener('click',()=>$('#edMapF').click());
+$('#edMapF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)edMapFile(f.name,await f.arrayBuffer())});
+$('#edMapOff').addEventListener('click',()=>{if(!ED.map)return;ED.map=null;edBuild();edShow('3D map removed: the ground is flat again. Save to keep it that way.')});
 const edEnc=()=>'SLW1:'+btoa(unescape(encodeURIComponent(JSON.stringify({n:($('#edName').value.trim()||'My track').slice(0,20),c:ED.ctrl,o:ED.oil,s:ED.size,x:ED.xing}))));
 $('#edCopy').addEventListener('click',()=>{const code=edEnc(),box=$('#edCode');const fb=()=>{box.value=code;box.focus();box.select();edShow('Copy the code from the box and send it to a friend.')};
  try{navigator.clipboard.writeText(code).then(()=>edShow('Track code copied. Send it to a friend.'),fb)}catch(_){fb()}});
