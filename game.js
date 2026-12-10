@@ -1144,7 +1144,11 @@ let resT=0;const resRO=new ResizeObserver(()=>{clearTimeout(resT);resT=setTimeou
 sizeUI();setRes();
 let last=performance.now(),accT=0,hudT=0;
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
- if(!paused){accT+=dt;while(accT>=1/120){tick(1/120);accT-=1/120}}
- render();engUpd();if((hudT+=dt)>.12){hudT=0;hud()}requestAnimationFrame(frame)}
+ if(!paused){accT+=dt;while(accT>=1/120){for(const c of cars){c.ox=c.x;c.oy=c.y;c.oa=c.a}tick(1/120);accT-=1/120}}
+ /* The physics runs 120 steps a second, but the screen refreshes at its own rate, so a frame can fall between two steps.
+    Draw each car between its last two positions; without this the Follow camera shows the car jerking back and forth. */
+ const al=paused?1:Math.min(1,accT*120),keep=[];
+ for(const c of cars)if(c.ox!==undefined&&Math.hypot(c.x-c.ox,c.y-c.oy)<60){keep.push([c,c.x,c.y,c.a]);c.x=c.ox+(c.x-c.ox)*al;c.y=c.oy+(c.y-c.oy)*al;c.a=c.oa+wrap(c.a-c.oa)*al}
+ render();for(const[c,x,y,a]of keep){c.x=x;c.y=y;c.a=a}engUpd();if((hudT+=dt)>.12){hudT=0;hud()}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 }
