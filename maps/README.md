@@ -3,6 +3,7 @@
 A custom track can carry a 3D map: one `.glb` file with hilly ground, trees, rocks and anything else around the circuit.
 The cars drive over the hills (they rise, dip and tilt with the ground, and roll faster downhill) and bounce off solid
 objects. The game still paints the road, kerbs, sand and grass onto your terrain, so you only model the land.
+You can also draw the circuit itself in Blender as a curve named `track`.
 
 Try it with `sample-hills.glb` in this folder: open the track editor, press **Load 3D map (.glb)**, pick the file,
 then **SAVE & RACE**.
@@ -15,11 +16,25 @@ The game sorts objects by the name you give them in Blender's Outliner (upper or
 | --- | --- |
 | `terrain` (or `ground`) | The ground the cars drive on. Its own material is replaced by the painted circuit. |
 | `solid` | A solid object, drawn as you made it. Cars bounce off it. Use one object per tree or rock (`solid_tree.001`, `solid_tree.002`...). |
+| `track` | The circuit: a curve (or a loop of mesh edges) along the middle of the road. Not drawn; it becomes the track's points in the editor. |
 | `collider` | Solid but invisible: an invisible wall, or a simple box standing in for a detailed prop. |
 | anything else | Scenery: drawn, but cars drive through it. |
 
 The collision outline of a solid object is the shape of its lowest 1.5 m seen from above. For a tree that is the trunk,
 not the leaves. If an object needs a different outline, set it as scenery and add a `collider` box where it should block.
+
+## Drawing the track in Blender
+
+1. Add a Bezier or NURBS curve (Add > Curve) and shape it along the middle of the road, seen from the top view. Close it into a loop (Alt+C).
+2. Name it `track`. Leave it without bevel or depth: it only needs to be a line.
+3. The start line is near the curve's first point and the cars drive in the curve's direction. To flip it, use Segments > Switch Direction in Edit Mode.
+4. Height doesn't matter: the road always lies on the terrain. Keep the road about 11 m or more from the map edge, and parts of the road about 22 m apart, as the editor does.
+5. When exporting, tick **Data > Mesh > Loose Edges** so the curve is saved as a line.
+
+When you load the map, the editor turns the curve into up to 40 track points, picks the smallest map size that fits it
+and shows it. You can then fix things in the editor as usual: drag points, add overpasses with the Crossings tool, add
+oil. **Use track from 3D map** puts the Blender track back if you want to start over. Without a `track` object, you
+draw the road in the editor as before.
 
 ## Size and position
 
@@ -36,7 +51,8 @@ not the leaves. If an object needs a different outline, set it as scenery and ad
 3. Format: **glTF Binary (.glb)**. Under Include, leave Punctual Lights and Cameras off (the game uses its own).
 4. Under Transform, keep **+Y Up** ticked (the default).
 5. Under Data > Compression, leave **Draco off**; the game can't read compressed meshes.
-6. Keep the file small: a terrain of 10,000 to 50,000 triangles is plenty (use a Decimate modifier on dense sculpts).
+6. If the map has a `track` curve, tick Data > Mesh > **Loose Edges** (see above).
+7. Keep the file small: a terrain of 10,000 to 50,000 triangles is plenty (use a Decimate modifier on dense sculpts).
 
 Then in the game: Track editor > **Load 3D map (.glb)**. The map shows shaded under the track so you can place your
 points along valleys and over hills, and the note under the button says how high the hills are and how many solid objects it found. Press **Save**.

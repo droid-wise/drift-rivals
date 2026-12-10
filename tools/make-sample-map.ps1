@@ -3,6 +3,7 @@
     terrain          rolling hills, 150 x 100 m (a Normal size map), centred on the origin
     solid_tree.NNN   low-poly trees around the edge of the map (cars bounce off the trunks)
     solid_rock.NNN   a few rocks in the corners
+    track            the circuit: a closed loop of edges the editor turns into track points
     hay_bale.NNN     scenery with no collision (cars drive through it)
   glTF is Y-up: x = east, y = up, z = south (Blender's -Y). One unit is one metre.
   Run:  powershell -ExecutionPolicy Bypass -File tools\make-sample-map.ps1
@@ -98,6 +99,14 @@ $b = 0
 foreach ($c in @(@(-71, 0), @(-71, 3), @(71, -2), @(0, -47), @(2.5, -47))) { $b++
   [void]$nodes.Add('{"name":"hay_bale.' + $b.ToString('000') + '","mesh":3,"translation":[' + (F $c[0]) + ',' + (F (Hgt $c[0] $c[1])) + ',' + (F $c[1]) + ']}') }
 
+# ---- track: a closed loop of edges (what a Blender curve exports as with Loose Edges on), starting top middle ----
+$trkPts = New-Object System.Collections.Generic.List[double]; $trkIdx = New-Object System.Collections.Generic.List[int]; $trkN = 96
+for ($k = 0; $k -lt $trkN; $k++) { $a = -[Math]::PI / 2 + 2 * [Math]::PI * $k / $trkN
+  $x = 50 * [Math]::Cos($a) + 9 * [Math]::Cos(3 * $a); $z = 30 * [Math]::Sin($a) + 5 * [Math]::Sin(2 * $a)
+  $trkPts.Add($x); $trkPts.Add((Hgt $x $z) + 0.1); $trkPts.Add($z); $trkIdx.Add($k); $trkIdx.Add(($k + 1) % $trkN) }
+$kP = Add-Floats $trkPts 3 $true; $kI = Add-Indices $trkIdx
+[void]$nodes.Add('{"name":"track","mesh":4}')
+
 # ---- JSON + GLB container ----
 Pad4; $bin = $ms.ToArray()
 $prim = { param($p, $n, $m) '{"attributes":{"POSITION":' + $p + ',"NORMAL":' + $n + '},"material":' + $m + '}' }
@@ -105,7 +114,8 @@ $meshes = @(
   ('{"name":"terrain","primitives":[{"attributes":{"POSITION":' + $tP + ',"NORMAL":' + $tN + '},"indices":' + $tI + ',"material":0}]}'),
   ('{"name":"tree","primitives":[' + (& $prim $acc.trunk[0] $acc.trunk[1] 1) + ',' + (& $prim $acc.leaf[0] $acc.leaf[1] 2) + ']}'),
   ('{"name":"rock","primitives":[' + (& $prim $acc.rock[0] $acc.rock[1] 3) + ']}'),
-  ('{"name":"bale","primitives":[' + (& $prim $acc.bale[0] $acc.bale[1] 4) + ']}'))
+  ('{"name":"bale","primitives":[' + (& $prim $acc.bale[0] $acc.bale[1] 4) + ']}'),
+  ('{"name":"track","primitives":[{"attributes":{"POSITION":' + $kP + '},"indices":' + $kI + ',"mode":1}]}'))
 $mat = { param($n, $r, $g, $b) '{"name":"' + $n + '","pbrMetallicRoughness":{"baseColorFactor":[' + (F $r) + ',' + (F $g) + ',' + (F $b) + ',1],"metallicFactor":0,"roughnessFactor":1}}' }
 $mats = @((& $mat 'grass' 0.2 0.5 0.18), (& $mat 'bark' 0.33 0.2 0.1), (& $mat 'leaves' 0.12 0.38 0.14), (& $mat 'stone' 0.5 0.49 0.46), (& $mat 'hay' 0.85 0.7 0.3))
 $vj = $views | ForEach-Object { '{"buffer":0,"byteOffset":' + $_.o + ',"byteLength":' + $_.l + ',"target":' + $_.t + '}' }

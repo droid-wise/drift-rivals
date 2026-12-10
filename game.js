@@ -571,14 +571,37 @@ function mapGC(){if(!MAPOK())return;const used=new Set(CUSTOM.map(t=>t.map&&t.ma
  IDB.keys().then(ks=>{for(const k of ks)if(!used.has(k))IDB.del(k)}).catch(()=>{})}
 function parseGLB(buf){return new Promise((ok,no)=>{if(!MAPOK()){no(new Error('no loader'));return}try{new T.GLTFLoader().parse(buf,'',g=>ok(g.scene),no)}catch(e){no(e)}})}
 /* Sort the meshes of a loaded scene by name (the object's own name or any parent's). */
-function mapPrep(k,scene){const terr=[],solid=[],kill=[];let props=0;
- scene.traverse(o=>{if(o.isLight||o.isCamera){kill.push(o);return}if(!o.isMesh)return;let kind='deco',own=o;
+function mapPrep(k,scene){const terr=[],solid=[],kill=[],trk=[];let props=0;scene.updateMatrixWorld(true);
+ const isTrk=o=>{for(let p=o;p;p=p.parent)if(/^track/i.test(p.name||''))return true;return false};
+ scene.traverse(o=>{if(o.isLight||o.isCamera){kill.push(o);return}
+  /* The track: a curve or edge loop named "track...". It is not drawn; it becomes the editor's track points. */
+  if((o.isLine||o.isPoints)||(o.isMesh&&isTrk(o))){if(o.isLine&&isTrk(o))trk.push(o);o.visible=false;return}
+  if(!o.isMesh)return;let kind='deco',own=o;
   for(let p=o;p;p=p.parent){const n=(p.name||'').toLowerCase();own=p;if(/^(terrain|ground)/.test(n)){kind='terr';break}if(/^collider/.test(n)){kind='col';break}if(/^solid/.test(n)){kind='solid';break}}
   o.userData.own=own;
   o.castShadow=kind!=='terr';o.receiveShadow=true;
   if(kind==='terr'){o.geometry=o.geometry.clone();terr.push(o)}else{if(kind!=='col')props++;if(kind!=='deco')solid.push(o);if(kind==='col')o.visible=false}});
  for(const o of kill)if(o.parent)o.parent.remove(o);
- return{k,scene,terr,solid,props}}
+ return{k,scene,terr,solid,props,path:trackPath(trk)}}
+/* Walk the track object's edges from end to end (or once round the loop) into an ordered list of points, in metres
+   from the map centre: [east, south]. The longest piece wins if there are several. */
+function trackPath(objs){let best=null;const v=new T.Vector3();
+ for(const o of objs){const P=o.geometry.attributes.position,I=o.geometry.index,id=new Map(),U=[];
+  const vid=[];for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);const key=Math.round(v.x*500)+','+Math.round(v.z*500);if(!id.has(key)){id.set(key,U.length);U.push([v.x,v.z])}vid.push(id.get(key))}
+  const ix=I?Array.from(I.array):vid.map((_,i)=>i),E=[];
+  if(o.isLineSegments)for(let i=0;i+1<ix.length;i+=2)E.push([vid[ix[i]],vid[ix[i+1]]]);else{for(let i=0;i+1<ix.length;i++)E.push([vid[ix[i]],vid[ix[i+1]]]);if(o.isLineLoop&&ix.length>2)E.push([vid[ix[ix.length-1]],vid[ix[0]]])}
+  const adj=U.map(()=>[]);for(const[a,b]of E)if(a!==b){adj[a].push(b);adj[b].push(a)}
+  let s=adj.findIndex(q=>q.length===1);if(s<0)s=E.length?E[0][0]:0;
+  const seen=new Set([s]),out=[U[s]];for(let cur=s;;){const nx=adj[cur].find(q=>!seen.has(q));if(nx===undefined)break;seen.add(nx);out.push(U[nx]);cur=nx}
+  if(!best||out.length>best.length)best=out}
+ return best&&best.length>=4?best:null}
+/* Fewest points (at most maxN) that keep the loop's shape: Ramer-Douglas-Peucker on both halves of the loop, with the
+   tolerance raised until it fits. The first point stays first, so the start line stays put. */
+function simplifyLoop(p,maxN){const n=p.length;if(n<=maxN)return p.map(q=>q.slice());
+ const sd=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(q[0]-a[0]-dx*t,q[1]-a[1]-dy*t)};
+ const rdp=(a,b,eps,out)=>{let md=-1,mi=-1;for(let i=a+1;i<b;i++){const d=sd(p[i],p[a],p[b%n]);if(d>md){md=d;mi=i}}if(md>eps){rdp(a,mi,eps,out);out.push(mi);rdp(mi,b,eps,out)}};
+ let far=1,fd=0;for(let i=1;i<n;i++){const d=Math.hypot(p[i][0]-p[0][0],p[i][1]-p[0][1]);if(d>fd){fd=d;far=i}}
+ for(let eps=1.5;;eps*=1.2){const out=[0];rdp(0,far,eps,out);out.push(far);rdp(far,n,eps,out);if(out.length<=maxN)return out.map(i=>p[i].slice())}}
 function mapDrop(){if(!MAP)return;if(MAP.scene.parent)MAP.scene.parent.remove(MAP.scene);MAP.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==(ground&&ground.material))for(const m of[].concat(o.material))m.dispose()});MAP=null;HM=null}
 /* Pick the map for a track: bake it if it is already loaded, otherwise start loading it (mapReload redraws once it is in). */
 function mapUse(tr){const k=tr&&tr.map&&tr.map.k||null;MAPK=k;
@@ -1005,7 +1028,12 @@ $('#edDelTrack').addEventListener('click',()=>{if(!ED.id)return;if(!edDelArm){ed
  const id=ED.id;CUSTOM=CUSTOM.filter(t=>t.id!==id);delete recs[id];delete ghosts[id];saveRecs();saveGhost(id);saveTracks();cfg.track=0;cfg.trackKey=0;save();renderTracks();
  edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});edBuild();mapGC();edShow('Track deleted.')});
 /* 3D map in the editor: read a .glb, check it has a terrain, keep it in IndexedDB and show it shaded under the track. */
-function edMapUI(){const has=!!ED.map,ok=MAPOK();$('#edMap').disabled=!ok;$('#edMapOff').disabled=!has;
+/* Use the track drawn in Blender: pick the smallest map size that holds it, centre it, and fit it into the editor's 40 points. */
+function edMapTrack(){if(!MAP||!MAP.path||!ED.map||MAP.k!==ED.map.k)return 0;const P=MAP.path.map(p=>[p[0]*MPU,p[1]*MPU]);
+ const ex=Math.max(...P.map(p=>Math.abs(p[0]))),ey=Math.max(...P.map(p=>Math.abs(p[1]))),sz=[1,1.5,2].find(s=>600*s>=ex+90&&400*s>=ey+90)||2;
+ edPush();ED.size=sz;ED.ctrl=simplifyLoop(P.map(p=>[clamp(Math.round(600*sz+p[0]),10,1200*sz-10),clamp(Math.round(400*sz+p[1]),10,800*sz-10)]),40);ED.oil=[];ED.xing=[];
+ edSel=-1;edXPos=null;edSizeSync();edBuild();return ED.ctrl.length}
+function edMapUI(){const has=!!ED.map,ok=MAPOK();$('#edMap').disabled=!ok;$('#edMapOff').disabled=!has;$('#edMapTrk').hidden=!(has&&MAP&&MAP.k===ED.map.k&&MAP.path);
  $('#edMapNote').textContent=!ok?'3D maps need WebGL and the 3D loader, which did not load in this browser.':
   !has?'No 3D map: the ground is flat. Load a .glb exported from Blender to race over hills (see maps/README.md).':
   HM&&HM.k===ED.map.k?'3D map: '+ED.map.name+' · hills '+Math.round((HM.hi-HM.lo)/MPU*10)/10+' m high · '+HM.sol.length+' solid object'+(HM.sol.length===1?'':'s')+'. Shown shaded here; in 3D the cars follow its terrain. Track codes don\'t include the map.':
@@ -1016,7 +1044,8 @@ async function edMapFile(name,buf){if(!MAPOK()){edMapUI();return}
  const info=mapPrep('',sc);if(!info.terr.length){sc.traverse(o=>{if(o.geometry)o.geometry.dispose()});edShow('No terrain in that file. Name the ground object "terrain" in Blender and export again.',1);return}
  const k='m'+Date.now().toString(36);try{await IDB.put(k,{name,buf})}catch(e){edShow('This browser would not store the map (storage full or blocked).',1);return}
  if(state!=='edit')return;if(MAP)mapDrop();info.k=k;MAP=info;mapBad=null;ED.map={k,name:String(name).slice(0,40)};edBuild();
- edShow('Loaded '+name+'. Save the track to keep it.')}
+ const tn=edMapTrack();edShow('Loaded '+name+(tn?' and its track ('+tn+' points, '+(ED.size===1?'normal size':ED.size+'× map')+'). Pick overpasses with the Crossings tool if it crosses itself':'')+'. Save the track to keep it.')}
+$('#edMapTrk').addEventListener('click',()=>{const tn=edMapTrack();if(tn)edShow('Track reset to the one in the 3D map ('+tn+' points).')});
 $('#edMap').addEventListener('click',()=>$('#edMapF').click());
 $('#edMapF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)edMapFile(f.name,await f.arrayBuffer())});
 $('#edMapOff').addEventListener('click',()=>{if(!ED.map)return;ED.map=null;edBuild();edShow('3D map removed: the ground is flat again. Save to keep it that way.')});
