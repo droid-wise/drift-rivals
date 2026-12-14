@@ -1,0 +1,159 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.token.email_verified == true",
+        ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['nickname','key']) && root.child('nicknames').child(newData.child('key').val()).val() == $uid && newData.child('nickname').val().toLowerCase() == newData.child('key').val()",
+        "nickname": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{3,16}$/)"
+        },
+        "key": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{3,16}$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "nicknames": {
+      "$nickname": {
+        ".read": "auth != null && auth.token.email_verified == true",
+        ".write": "auth != null && auth.token.email_verified == true && $nickname.matches(/^[a-z0-9_-]{3,16}$/) && (!data.exists() || data.val() == auth.uid) && !root.child('profiles').child(auth.uid).exists() && newData.val() == auth.uid"
+      }
+    },
+    "rooms": {
+      "$room": {
+        ".write": "auth != null && auth.token.email_verified == true && data.child('meta/host').val() == auth.uid && !newData.exists()",
+        "meta": {
+          ".read": "auth != null && auth.token.email_verified == true",
+          ".write": "auth != null && auth.token.email_verified == true && $room.matches(/^[-_A-Za-z0-9]{20}$/) && !data.exists() && newData.child('host').val() == auth.uid && !newData.hasChild('startAt') && root.child('profiles').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['host','track','mode','laps','created'])",
+          "host": {
+            ".validate": "newData.isString()"
+          },
+          "track": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11 && newData.val() != 1 && newData.val() % 1 == 0"
+          },
+          "mode": {
+            ".validate": "newData.val() == 'time' || newData.val() == 'race'"
+          },
+          "laps": {
+            ".validate": "newData.val() == 3"
+          },
+          "created": {
+            ".validate": "newData.isNumber() && newData.val() > now - 30000 && newData.val() < now + 30000"
+          },
+          "startAt": {
+            ".validate": "newData.isNumber() && newData.val() > now + 1000 && newData.val() < now + 15000",
+            ".write": "auth != null && auth.token.email_verified == true && !data.exists() && data.parent().child('host').val() == auth.uid && root.child('rooms').child($room).child('guest').exists() && newData.exists()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "guest": {
+          ".read": "auth != null && auth.token.email_verified == true",
+          ".write": "auth != null && auth.token.email_verified == true && ((!newData.exists() && data.val() == auth.uid) || ($room.matches(/^[-_A-Za-z0-9]{20}$/) && !data.exists() && newData.val() == auth.uid && root.child('rooms').child($room).child('meta/host').exists() && root.child('rooms').child($room).child('meta/host').val() != auth.uid && root.child('rooms').child($room).child('meta/created').val() > now - 3600000 && !root.child('rooms').child($room).child('meta/startAt').exists() && root.child('profiles').child(auth.uid).exists()))"
+        }
+      }
+    },
+    "poses": {
+      "$room": {
+        ".read": "auth != null && auth.token.email_verified == true && (root.child('rooms').child($room).child('meta/host').val() == auth.uid || root.child('rooms').child($room).child('guest').val() == auth.uid)",
+        "$uid": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && (!newData.exists() || ((root.child('rooms').child($room).child('meta/host').val() == auth.uid || root.child('rooms').child($room).child('guest').val() == auth.uid) && root.child('rooms').child($room).child('meta/startAt').exists() && root.child('rooms').child($room).child('meta/startAt').val() > now - 7200000))",
+          ".validate": "newData.hasChildren(['x','y','a','vx','vy','h','dist','done','fin','finT','best'])",
+          "x": {
+            ".validate": "newData.isNumber() && newData.val() >= -1000 && newData.val() <= 9500"
+          },
+          "y": {
+            ".validate": "newData.isNumber() && newData.val() >= -1000 && newData.val() <= 6700"
+          },
+          "a": {
+            ".validate": "newData.isNumber() && newData.val() >= -3.15 && newData.val() <= 3.15"
+          },
+          "vx": {
+            ".validate": "newData.isNumber() && newData.val() >= -2400 && newData.val() <= 2400"
+          },
+          "vy": {
+            ".validate": "newData.isNumber() && newData.val() >= -2400 && newData.val() <= 2400"
+          },
+          "h": {
+            ".validate": "newData.isNumber() && newData.val() >= -200 && newData.val() <= 200"
+          },
+          "dist": {
+            ".validate": "newData.isNumber() && newData.val() >= -50000 && newData.val() <= 200000"
+          },
+          "done": {
+            ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 4"
+          },
+          "fin": {
+            ".validate": "newData.isBoolean()"
+          },
+          "finT": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+          },
+          "best": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "leaderboards": {
+      "v1": {
+        "$track": {
+          ".indexOn": [
+            "ms"
+          ],
+          ".read": "auth != null && auth.token.email_verified == true && $track.matches(/^(0|[2-9]|1[01])$/) && query.orderByChild == 'ms' && query.limitToFirst != null && query.limitToFirst <= 10",
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.uid == $uid",
+            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && $track.matches(/^(0|[2-9]|1[01])$/) && newData.exists() && (!data.exists() || newData.child('ms').val() < data.child('ms').val())",
+            ".validate": "newData.hasChildren(['nickname','ms'])",
+            "nickname": {
+              ".validate": "newData.val() == root.child('profiles').child($uid).child('nickname').val()"
+            },
+            "ms": {
+              ".validate": "newData.isNumber() && newData.val() >= 5000 && newData.val() <= 600000 && newData.val() % 1 == 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "ghosts": {
+      "v1": {
+        "$track": {
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && $track.matches(/^(0|[2-9]|1[01])$/)",
+            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && $track.matches(/^(0|[2-9]|1[01])$/) && newData.exists() && newData.child('ms').val() == root.child('leaderboards/v1').child($track).child($uid).child('ms').val()",
+            ".validate": "newData.hasChildren(['ms','frames','fly','look'])",
+            "ms": {
+              ".validate": "newData.isNumber() && newData.val() >= 5000 && newData.val() <= 600000"
+            },
+            "frames": {
+              ".validate": "newData.isString() && newData.val().length >= 19 && newData.val().length <= 220000"
+            },
+            "fly": {
+              ".validate": "newData.isBoolean()"
+            },
+            "look": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4 && newData.val() % 1 == 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

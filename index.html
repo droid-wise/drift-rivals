@@ -13,9 +13,46 @@
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mute" id="keysBtn" aria-expanded="false" aria-controls="keys">Show controls</button><button class="mute" id="viewBtn" aria-pressed="true" title="Switch view: isometric 3D, Follow camera, flat 2D (key 3)">View: 3D</button><button class="mute" id="mute" aria-pressed="false">Sound: on</button></div>
 </header>
 
+<nav class="game-menu" aria-label="Game menu">
+ <button id="localTab" aria-pressed="true">Local race</button>
+ <button id="onlineTab" aria-pressed="false">Online play</button>
+ <button id="edBtn">Track editor</button>
+</nav>
+
+<section id="onlinePanel" class="online-panel" aria-label="Online play" hidden>
+ <p id="onlineStatus" role="status">Connecting to Firebase…</p>
+ <form id="signInForm" class="online-form" hidden>
+  <label>Email <input name="email" type="email" autocomplete="email" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+  <button value="signin">Sign in</button><button value="register">Register</button>
+  <button id="resetPassword" type="button">Reset password</button>
+ </form>
+ <div id="verifyControls" hidden><button id="verifyEmail">I verified my email</button><button id="resendEmail">Resend email</button></div>
+ <form id="nicknameForm" hidden><label>Public nickname <input name="nickname" maxlength="16" pattern="[a-zA-Z0-9_\-]{3,16}" required></label><button>Save nickname</button></form>
+ <button id="signOut" hidden>Sign out</button>
+ <div id="onlineModes" hidden>
+  <div class="online-form">
+   <label>Circuit <select id="onlineTrack"></select></label>
+   <label>Room mode <select id="onlineMode"><option value="time">Time attack · no car contact</option><option value="race">Classic race · collisions</option></select></label>
+   <button id="createRoom">Create room</button>
+  </div>
+  <div class="online-form">
+   <label>Room code <input id="joinCode" maxlength="20" autocomplete="off" spellcheck="false"></label><button id="joinRoom">Join room</button>
+  </div>
+  <div id="roomControls" class="online-form" hidden>
+   <label>Share this code <input id="roomCode" readonly></label><button id="copyRoom">Copy</button>
+   <button id="startRoom" disabled>Start room race</button><button id="leaveRoom">Leave room</button>
+  </div>
+  <div class="online-form"><button id="soloTime">Solo time attack</button><button id="loadTimes">Load leaderboard</button></div>
+  <ol id="onlineTimes" aria-label="Online top lap times"></ol>
+ </div>
+</section>
+
 <main class="cab">
  <div class="shell">
-  <div class="screen">
+  <div class="dash" id="dash" aria-live="off"></div>
+  <button class="b online-exit" id="exitOnlineRace" hidden>Leave online race (Q)</button>
+  <div class="screen" id="raceScreen">
    <canvas id="gl" width="800" height="533" aria-hidden="true"></canvas>
    <canvas id="cv" width="1200" height="800" aria-label="Race track"></canvas>
    <div class="res" id="res"><div class="card">
@@ -35,7 +72,6 @@
     <div class="btns"><button class="b p" id="recClose">CLOSE</button><button class="b" id="recClr">Clear this track</button></div>
    </div></div>
   </div>
-  <div class="dash" id="dash" aria-live="off"></div>
   <div class="touch" id="touch">
    <button data-t="2" aria-label="Steer left">◀</button><button data-t="3" aria-label="Steer right">▶</button>
    <button data-t="1" class="k">BRAKE</button><button data-t="0" class="g">GAS</button>
@@ -49,16 +85,19 @@
   <div><span class="lbl">CPU RIVALS</span><div class="seg" data-k="cpu"><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
   <div><span class="lbl">LAPS</span><div class="seg" data-k="lapsSel"><button data-v="5">5</button><button data-v="10">10</button><button data-v="0">Custom</button></div><label class="cust" id="custW" hidden>Number of laps <input id="lapsIn" type="number" min="1" max="99" inputmode="numeric"></label></div>
   <div><span class="lbl">CPU SKILL</span><div class="seg" data-k="skill"><button data-v="0">Easy</button><button data-v="1">Normal</button><button data-v="2">Hard</button></div></div>
+  <details class="wide setup-options"><summary>Drivers and car setup</summary><div class="setup-fields">
   <div class="wide"><label class="nm"><span class="lbl">P1 NAME</span><input id="name1" maxlength="12" placeholder="PLAYER 1" autocomplete="off" spellcheck="false"></label><span class="lbl">P1 CAR</span><div class="seg cars" data-k="look1"><button data-v="0"><img alt="" width="60" height="36"><span>R4</span></button><button data-v="1"><img alt="" width="60" height="36"><span>R5</span></button><button data-v="2"><img alt="" width="60" height="36"><span>M3</span></button><button data-v="3"><img alt="" width="60" height="36"><span>Bunta</span></button><button data-v="4"><img alt="" width="60" height="36"><span>Kart</span></button></div><div class="paint"><span class="lbl">P1 COLOUR</span><div class="seg swatch" data-k="col1"><button data-v="-1" class="orig">Original</button><button data-v="0" title="White" aria-label="White" style="--sw:#f2f2f0"></button><button data-v="1" title="Silver" aria-label="Silver" style="--sw:#9aa0a6"></button><button data-v="2" title="Black" aria-label="Black" style="--sw:#1d1f23"></button><button data-v="3" title="Red" aria-label="Red" style="--sw:#d32b22"></button><button data-v="4" title="Orange" aria-label="Orange" style="--sw:#f07a1a"></button><button data-v="5" title="Yellow" aria-label="Yellow" style="--sw:#f2c230"></button><button data-v="6" title="Green" aria-label="Green" style="--sw:#2fa84f"></button><button data-v="7" title="Blue" aria-label="Blue" style="--sw:#2f6fd8"></button></div></div></div>
   <div class="wide" id="p2car"><label class="nm"><span class="lbl">P2 NAME</span><input id="name2" maxlength="12" placeholder="PLAYER 2" autocomplete="off" spellcheck="false"></label><span class="lbl">P2 CAR</span><div class="seg cars" data-k="look2"><button data-v="0"><img alt="" width="60" height="36"><span>R4</span></button><button data-v="1"><img alt="" width="60" height="36"><span>R5</span></button><button data-v="2"><img alt="" width="60" height="36"><span>M3</span></button><button data-v="3"><img alt="" width="60" height="36"><span>Bunta</span></button><button data-v="4"><img alt="" width="60" height="36"><span>Kart</span></button></div><div class="paint"><span class="lbl">P2 COLOUR</span><div class="seg swatch" data-k="col2"><button data-v="-1" class="orig">Original</button><button data-v="0" title="White" aria-label="White" style="--sw:#f2f2f0"></button><button data-v="1" title="Silver" aria-label="Silver" style="--sw:#9aa0a6"></button><button data-v="2" title="Black" aria-label="Black" style="--sw:#1d1f23"></button><button data-v="3" title="Red" aria-label="Red" style="--sw:#d32b22"></button><button data-v="4" title="Orange" aria-label="Orange" style="--sw:#f07a1a"></button><button data-v="5" title="Yellow" aria-label="Yellow" style="--sw:#f2c230"></button><button data-v="6" title="Green" aria-label="Green" style="--sw:#2fa84f"></button><button data-v="7" title="Blue" aria-label="Blue" style="--sw:#2f6fd8"></button></div></div></div>
+  </div></details>
+  <details class="wide setup-options"><summary>Assist and control settings</summary><div class="setup-fields">
   <div><span class="lbl">CHECKPOINT RINGS</span><div class="seg" data-k="cpRings"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
   <div><span class="lbl">TYRE SOUNDS</span><div class="seg" data-k="skidSnd"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
   <div><span class="lbl">OIL SPILLS</span><div class="seg" data-k="oil"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+  </div></details>
   <div class="wide"><span class="lbl">CIRCUIT</span><div class="seg" data-k="track"></div></div>
   <div id="gGrp"><span class="lbl">GHOST CAR</span><div class="seg" data-k="ghost"><button data-v="1">On</button><button data-v="0">Off</button></div><small class="hint" id="gNote"></small></div>
   <div><span class="lbl">KEYBOARD</span><button class="b" id="kcBtn" style="width:100%">Configure keys</button></div>
   <div><span class="lbl">RECORDS</span><button class="b" id="recBtn" style="width:100%">Fastest laps</button></div>
-  <div><span class="lbl">TRACK EDITOR</span><button class="b" id="edBtn" style="width:100%">Build / edit tracks</button></div>
   <button class="go" id="go">START RACE</button>
  </div>
 </section>
@@ -87,4 +126,5 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="./game.js"></script>
+<script type="module" src="./online.js"></script>
 </body></html>

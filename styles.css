@@ -50,13 +50,27 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .b{min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--rim);background:#232a52}
 .b.p{background:var(--acc);color:#1a1300;border-color:#000;box-shadow:3px 3px 0 #000;font-family:var(--px);font-size:12px}
-.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:4px 18px;margin-top:10px;min-height:34px;padding:8px 12px;background:#0a0d1d;border-radius:8px;border:2px solid #05060c}
+.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:4px 18px;margin-bottom:10px;min-height:34px;padding:8px 12px;background:#0a0d1d;border-radius:8px;border:2px solid #05060c}
 .dash .row span{overflow:hidden;text-overflow:ellipsis}
 .dash .row{display:grid;grid-template-columns:1.4em 12px minmax(0,1fr) auto auto;gap:8px;align-items:center;white-space:nowrap}
 .dash .row i{width:12px;height:12px;border-radius:2px}
 .dash .row.me{color:var(--acc)}
 .dash .row span:last-child{color:var(--mute)}
 .dash .msg{grid-column:1/-1;color:var(--mute)}
+.game-menu,.online-panel{max-width:var(--maxw,1240px);margin:12px auto;padding:0 max(3vw,14px)}
+.game-menu,.online-form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.game-menu button,.online-panel button,.online-panel input,.online-panel select{font:inherit;color:var(--ink);background:#10142a;border:2px solid var(--rim);border-radius:8px;padding:6px 10px;min-height:38px}
+.game-menu button[aria-pressed=true]{color:var(--acc);border-color:var(--acc)}
+.online-panel label{display:grid;gap:3px;color:var(--mute);max-width:100%}
+.online-panel input,.online-panel select{max-width:100%;min-width:0}
+.online-panel .online-form{margin:10px 0}
+.online-panel ol li{margin:4px 0}
+.online-panel button:disabled{opacity:.5}
+.online-panel [hidden],.online-panel[hidden]{display:none}
+.online-exit{margin-bottom:8px}
+.setup-options{border:1px solid var(--rim);border-radius:8px;padding:8px 12px}
+.setup-options summary{cursor:pointer;color:var(--acc)}
+.setup-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:10px}
 .touch{display:none;gap:8px;margin-top:10px}
 @media (pointer:coarse){.touch{display:grid;grid-template-columns:1fr 1fr 1fr 1fr}}
 .touch button{min-height:64px;border-radius:12px;border:2px solid var(--rim);background:#232a52;font-family:var(--px);font-size:11px;touch-action:none;user-select:none;-webkit-user-select:none}
