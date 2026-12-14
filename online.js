@@ -115,18 +115,63 @@ find('nicknameForm').addEventListener('submit', event => {
 });
 
 const circuit = find('onlineTrack');
-for (const track of game.tracks) circuit.add(new Option(track.name, track.id));
+const leaderboardCircuit = find('leaderboardTrack');
+const soloLaps = find('soloLaps');
+const soloLapsKey = 'driftRivalsSoloLaps';
+let savedSoloLaps = 3;
+try {
+  const laps = Number(localStorage.getItem(soloLapsKey));
+  if (Number.isInteger(laps) && laps >= 1 && laps <= 99) savedSoloLaps = laps;
+} catch { /* Storage may be disabled. */ }
+soloLaps.value = savedSoloLaps;
+function saveSoloLaps() {
+  if (!soloLaps.validity.valid) return savedSoloLaps;
+  savedSoloLaps = soloLaps.valueAsNumber;
+  try { localStorage.setItem(soloLapsKey, String(savedSoloLaps)); } catch { /* Keep the in-memory value. */ }
+  return savedSoloLaps;
+}
+soloLaps.addEventListener('change', saveSoloLaps);
+for (const track of game.tracks) {
+  circuit.add(new Option(track.name, track.id));
+  leaderboardCircuit.add(new Option(track.name, track.id));
+}
 const selectedTrack = () => Number(circuit.value);
 const formatTime = ms => {
   const seconds = ms / 1000;
   return Math.floor(seconds / 60) + ':' + (seconds % 60).toFixed(3).padStart(6, '0');
 };
 
+const topTimes = (track, limit) =>
+  data.get(data.query(path('leaderboards/v1/' + track), data.orderByChild('ms'), data.limitToFirst(limit)));
+
+async function readGhost(track, uid, expectedMs) {
+  const saved = (await data.get(path('ghosts/v1/' + track + '/' + uid))).val();
+  if (!saved || !Number.isFinite(saved.ms) || saved.ms <= 0 ||
+      (expectedMs !== undefined && saved.ms !== expectedMs)) return null;
+  let frames;
+  try { frames = JSON.parse(saved.frames); } catch { return null; }
+  if (!Array.isArray(frames) || frames.length < 9 || frames.length > 36000 ||
+      frames.length % 3 || !frames.every(Number.isFinite)) return null;
+  const look = Number.isInteger(saved.look) && saved.look >= 0 && saved.look <= 4 ? saved.look : 1;
+  return { t: saved.ms / 1000, f: frames, fly: saved.fly === true, look, paint: null };
+}
+
+async function soloGhost(track, uid) {
+  const own = await readGhost(track, uid);
+  if (own) return own;
+  const leaders = [];
+  (await topTimes(track, 10)).forEach(entry => { if (entry.key !== uid) leaders.push(entry); });
+  for (const entry of leaders) {
+    const ghost = await readGhost(track, entry.key, entry.val().ms);
+    if (ghost) return ghost;
+  }
+  return null;
+}
+
 async function showLeaderboard() {
-  const track = selectedTrack();
-  const query = data.query(path('leaderboards/v1/' + track), data.orderByChild('ms'), data.limitToFirst(10));
-  const snapshot = await data.get(query);
-  if (track !== selectedTrack()) return;
+  const track = Number(leaderboardCircuit.value);
+  const snapshot = await topTimes(track, 10);
+  if (track !== Number(leaderboardCircuit.value)) return;
   const list = find('onlineTimes');
   list.replaceChildren();
   snapshot.forEach(entry => {
@@ -138,13 +183,9 @@ async function showLeaderboard() {
     button.textContent = 'Race ghost';
     button.addEventListener('click', () => run(async () => {
       if (room) throw new Error('Leave the current room before racing a ghost.');
-      const saved = (await data.get(path('ghosts/v1/' + track + '/' + entry.key))).val();
-      if (!saved || saved.ms !== ms) throw new Error('This ghost is unavailable. Refresh the leaderboard.');
-      const ghost = JSON.parse(saved.frames);
-      if (!Array.isArray(ghost) || ghost.length < 9 || ghost.length > 36000 ||
-          ghost.length % 3 || !ghost.every(Number.isFinite)) throw new Error('Invalid ghost replay.');
-      launch({ track, mode: 'time', laps: 3, nickname: profile.nickname,
-        ghost: { t: ms / 1000, f: ghost, fly: saved.fly, look: saved.look, paint: null } });
+      const ghost = await readGhost(track, entry.key, ms);
+      if (!ghost) throw new Error('This ghost is unavailable. Refresh the leaderboard.');
+      launch({ track, mode: 'time', laps: saveSoloLaps(), nickname: profile.nickname, ghost });
     }));
     row.append(button);
     list.append(row);
@@ -179,6 +220,7 @@ function watchRoom(code, meta, host) {
   room = active;
   find('roomCode').value = code;
   find('roomControls').hidden = false;
+  find('roomSetup').hidden = true;
   find('startRoom').hidden = !host;
   find('startRoom').disabled = true;
   notify(host ? 'Share this room code with another player.' : 'Waiting for the host to start.');
@@ -228,6 +270,7 @@ async function leaveRoom() {
   if (!active) return;
   room = null;
   find('roomControls').hidden = true;
+  find('roomSetup').hidden = false;
   for (const off of active.unsubscribers) off();
   if (active.pose) {
     await data.remove(active.pose).catch(() => {});
@@ -243,12 +286,30 @@ async function endMatch(text) {
   notify(text);
 }
 
-document.querySelector('#onlineTab').addEventListener('click', () => run(connect));
+window.addEventListener('drift-open-online', () => run(connect));
+if (!panel.hidden) run(connect);
 find('loadTimes').addEventListener('click', () => run(showLeaderboard));
-find('soloTime').addEventListener('click', () => run(() => {
-  if (room) throw new Error('Leave the current room first.');
-  launch({ track: selectedTrack(), mode: 'time', laps: 3, nickname: profile.nickname });
-}));
+leaderboardCircuit.addEventListener('change', () => find('onlineTimes').replaceChildren());
+find('soloTimeForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const button = find('soloTime');
+  if (button.disabled) return;
+  run(async () => {
+    if (room) throw new Error('Leave the current room first.');
+    const user = auth.currentUser;
+    const track = selectedTrack();
+    const laps = saveSoloLaps();
+    button.disabled = true;
+    try {
+      const ghost = await soloGhost(track, user.uid).catch(() => null);
+      if (auth.currentUser !== user || panel.hidden || find('onlineRacing').hidden) return;
+      if (room) throw new Error('Leave the current room first.');
+      launch({ track, mode: 'time', laps, nickname: profile.nickname, ghost });
+    } finally {
+      button.disabled = false;
+    }
+  });
+});
 find('createRoom').addEventListener('click', () => run(async () => {
   if (room) throw new Error('Leave the current room first.');
   const ref = data.push(path('rooms'));
@@ -259,7 +320,9 @@ find('createRoom').addEventListener('click', () => run(async () => {
   active.cleanup = data.onDisconnect(ref);
   await active.cleanup.remove();
 }));
-find('joinRoom').addEventListener('click', () => run(async () => {
+find('joinRoomForm').addEventListener('submit', event => {
+  event.preventDefault();
+  run(async () => {
   if (room) throw new Error('Leave the current room first.');
   const code = find('joinCode').value.trim();
   if (!roomPattern.test(code)) throw new Error('Enter the 20-character room code.');
@@ -272,7 +335,8 @@ find('joinRoom').addEventListener('click', () => run(async () => {
   const active = watchRoom(code, meta, false);
   active.cleanup = data.onDisconnect(path('rooms/' + code + '/guest'));
   await active.cleanup.remove();
-}));
+  });
+});
 find('startRoom').addEventListener('click', () => run(async () => {
   if (!room?.host || !room.guest || room.meta.startAt) return;
   find('startRoom').disabled = true;

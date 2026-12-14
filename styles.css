@@ -10,10 +10,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-.top{max-width:var(--maxw,1240px);margin:0 auto;padding:22px max(3vw,14px) 12px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 24px}
+.top{max-width:1480px;margin:0 auto;padding:22px max(3vw,14px) 12px}
 .top h1{margin:0;font:clamp(18px,3.6vw,32px)/1.1 var(--px);color:var(--acc);text-shadow:3px 3px 0 var(--hot),6px 6px 0 #000}
-.top p{margin:6px 0 0;color:var(--mute);max-width:60ch}
-.disp{flex-basis:100%;order:3}
 .dseg{display:flex;flex-wrap:wrap;gap:6px}
 .dseg button{min-height:40px;padding:4px 12px;border-radius:8px;border:2px solid var(--rim);background:#0f1329}
 .dseg button[aria-pressed=true]{background:var(--acc);color:#1a1300;border-color:#000}
@@ -57,16 +55,41 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .dash .row.me{color:var(--acc)}
 .dash .row span:last-child{color:var(--mute)}
 .dash .msg{grid-column:1/-1;color:var(--mute)}
-.game-menu,.online-panel{max-width:var(--maxw,1240px);margin:12px auto;padding:0 max(3vw,14px)}
-.game-menu,.online-form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-.game-menu button,.online-panel button,.online-panel input,.online-panel select{font:inherit;color:var(--ink);background:#10142a;border:2px solid var(--rim);border-radius:8px;padding:6px 10px;min-height:38px}
-.game-menu button[aria-pressed=true]{color:var(--acc);border-color:var(--acc)}
+.game-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:1480px;margin:12px auto 16px;padding:0 max(3vw,14px)}
+.game-menu button,.play-menu button,.online-panel button,.online-panel input,.online-panel select,#localTrack{font:inherit;color:var(--ink);background:#10142a;border:2px solid var(--rim);border-radius:8px;padding:6px 10px;min-height:44px}
+#localTrack{width:100%}
+.game-menu button[aria-pressed=true],.play-menu button[aria-pressed=true]{background:var(--acc);border-color:#000;color:#17131f}
+.game-menu[inert]{opacity:.62}
+.game-layout{display:grid;align-items:start;gap:16px;max-width:1480px;margin:0 auto;padding:0 max(3vw,14px) 24px}
+.game-layout>.cab,.menu-column>.deck{width:100%;max-width:none;margin:0;padding:0}
+.menu-column,.menu-groups,.menu-group{display:grid;gap:12px}
+.play-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.menu-panel{padding:16px;border:2px solid var(--rim);border-radius:14px;background:var(--cab)}
+.menu-heading{grid-column:1/-1;margin:0;font:12px/1.5 var(--px);color:var(--acc)}
+.menu-panel>.menu-heading{margin-bottom:12px}
+.menu-group{border-top:1px solid var(--rim);padding-top:12px}
+.menu-group h3{margin:0;font:inherit;color:var(--acc)}
+.menu-group button{justify-self:start}
+.menu-actions,.online-form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.cab>.menu-actions{margin-bottom:8px}
+.menu-start{grid-column:1/-1}
+.menu-column .wide{grid-column:1/-1}
+.game-layout.is-racing{max-width:var(--maxw,1240px);grid-template-columns:minmax(0,1fr)}
+.game-layout.is-racing .menu-column{display:none}
+.game-layout[data-menu=editor]>.cab{order:-1}
+@media (min-width:1040px){
+ .game-layout:not(.is-racing){grid-template-columns:minmax(320px,390px) minmax(0,1fr)}
+ .game-layout[data-menu=editor]>.cab{order:0}
+}
+@media (max-width:460px){.game-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .online-panel label{display:grid;gap:3px;color:var(--mute);max-width:100%}
 .online-panel input,.online-panel select{max-width:100%;min-width:0}
+.online-panel .solo-laps input{width:6em}
 .online-panel .online-form{margin:10px 0}
+.online-panel p{margin:8px 0}
+.online-panel ol{margin:0;padding-left:1.6em}
 .online-panel ol li{margin:4px 0}
 .online-panel button:disabled{opacity:.5}
-.online-panel [hidden],.online-panel[hidden]{display:none}
 .online-exit{margin-bottom:8px}
 .setup-options{border:1px solid var(--rim);border-radius:8px;padding:8px 12px}
 .setup-options summary{cursor:pointer;color:var(--acc)}

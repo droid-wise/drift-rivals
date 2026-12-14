@@ -9,9 +9,10 @@ A browser drift-racing game. Play the hosted build at [Drift Rivals](https://dri
 
 ## Modes
 
-- **Local race** supports one or two players on one keyboard, with zero to four CPU rivals. The browser remembers your local race setup.
-- **Online play** uses email verification and a public nickname. Create a two-player room and share the code, or play solo time attack. Time attack ranks best laps and disables contact between cars. Classic races have contact and rank by finish time.
-- **Load leaderboard** lists the ten fastest submitted times on the selected built-in circuit. **Race ghost** replays a ranked lap alongside your solo time attack.
+- **Play → Local** supports one or two players on one keyboard, with zero to four CPU rivals. The browser remembers your local race setup.
+- **Play → Online** uses email verification and a public nickname. Create a two-player room and share the code, or play solo time attack. Time attack ranks best laps and disables contact between cars. Classic races have contact and rank by finish time.
+- **Records** brings together local fastest laps and the online top ten for each built-in circuit. **Race ghost** replays a ranked lap alongside your solo time attack.
+- **Settings** contains window controls, sound options, checkpoint rings, and keyboard bindings.
 - **Track editor** supports large maps, overpasses, and Blender imports. See [3D maps](maps/README.md).
 
 Online time-attack results are tied to the verified account that submitted them. The browser runs the physics and times each lap, so this leaderboard is intended for casual competition.
