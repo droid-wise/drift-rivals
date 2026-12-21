@@ -674,14 +674,27 @@ function fitCam(){const D=2400*WS;cam.far=6000*WS;cam.position.set(WW/2-D*Math.c
  let w=x1-x0,h=y1-y0;x0-=w*.03;x1+=w*.03;y0-=h*.03;y1+=h*.05;w=x1-x0;h=y1-y0;
  if(w/h<1.5){const d=(h*1.5-w)/2;x0-=d;x1+=d}else{const d=(w/1.5-h)/2;y0-=d;y1+=d}
  cam.left=x0;cam.right=x1;cam.top=y1;cam.bottom=y0;cam.updateProjectionMatrix();PXS=W/(x1-x0);FULL=[x0,x1,y0,y1];isoC=null}
-/* Maps bigger than Huge: the 3D view shows a Huge-sized window that follows the players (or the leader in the demo),
-   the shadows move with it, and a minimap shows the whole circuit. */
-const BIG=()=>WS>2;let FULL=null,isoC=null;
+/* The 3D race view is zoomed in on the player and scrolls with the car, looking a little ahead of it. With two players on
+   one screen it widens to keep both in view. The menu demo shows the whole circuit (a Huge-sized window on bigger maps).
+   Whenever part of the circuit is out of view a minimap shows all of it. On maps bigger than Huge the shadows move too. */
+const ISOW=640,ISOMAX=2700;
+const BIG=()=>WS>2;let FULL=null,isoC=null,isoT=0;
 function focusXY(){const hs=cars.filter(c=>c.human),t=hs.length?hs:standings().slice(0,1);if(!t.length)return null;let x=0,y=0;for(const c of t){x+=c.x;y+=c.y}return[x/t.length,y/t.length]}
-function isoFollow(f){if(!FULL)return;PV.set(f[0],GH(f[0],f[1]),f[1]).applyMatrix4(cam.matrixWorldInverse);const[f0,f1,g0,g1]=FULL,w=Math.min(f1-f0,2700),h=w/1.5;
- const tx=f1-f0<=w?(f0+f1)/2:clamp(PV.x,f0+w/2,f1-w/2),ty=g1-g0<=h?(g0+g1)/2:clamp(PV.y,g0+h/2,g1-h/2);
- if(!isoC)isoC={x:tx,y:ty};else{isoC.x+=(tx-isoC.x)*.12;isoC.y+=(ty-isoC.y)*.12}
+function isoFollow(){if(!FULL)return;const hs=cars.filter(c=>c.human),race=hs.length>0,t=race?hs:standings().slice(0,1);if(!t.length)return;
+ const now=performance.now(),dt=Math.min(.1,(now-isoT)/1000);isoT=now;
+ const[f0,f1,g0,g1]=FULL,lead=race&&hs.length===1&&state==='race'?.4:0;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,ax=0,ay=0;
+ for(const c of t){const h=GH(c.x,c.y)+(c.h||0);PV.set(c.x,h,c.y).applyMatrix4(cam.matrixWorldInverse);const px=PV.x,py=PV.y;x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);
+  if(lead){PV.set(c.x+(c.vx||0)*lead,h,c.y+(c.vy||0)*lead).applyMatrix4(cam.matrixWorldInverse);ax=PV.x-px;ay=PV.y-py}}
+ const w1=Math.min(f1-f0,ISOMAX,race?Math.max(ISOW,(x1-x0)*1.35+200,((y1-y0)*1.35+200)*1.5):ISOMAX);
+ const cxx=(x0+x1)/2,cyy=(y0+y1)/2,fresh=!isoC||isoC.race!==race,k=1-Math.exp(-dt*7);if(fresh)isoC={x:0,y:0,w:w1,race};else isoC.w+=(w1-isoC.w)*(1-Math.exp(-dt*3));
+ const w=isoC.w,h=w/1.5,mx=w*.22,my=h*.22;ax=clamp(ax,-w*.18,w*.18);ay=clamp(ay,-h*.18,h*.18);
+ /* Ease off near the edges of the circuit, but keep the car near the middle of the screen. */
+ const lim=(v,lo,hi)=>lo>hi?(lo+hi)/2:clamp(v,lo,hi);let tx=lim(cxx+ax,f0+w/2,f1-w/2),ty=lim(cyy+ay,g0+h/2,g1-h/2);
+ if(race){const p=hs.length>1?0:1;tx=clamp(tx,cxx-mx*p,cxx+mx*p);ty=clamp(ty,cyy-my*p,cyy+my*p)}
+ if(fresh){isoC.x=tx;isoC.y=ty}else{isoC.x+=(tx-isoC.x)*k;isoC.y+=(ty-isoC.y)*k}
  cam.left=isoC.x-w/2;cam.right=isoC.x+w/2;cam.top=isoC.y+h/2;cam.bottom=isoC.y-h/2;cam.updateProjectionMatrix()}
+/* True while the 3D view shows only part of the circuit. */
+const isoCut=()=>actCam===cam&&!!FULL&&!!isoC&&isoC.w<FULL[1]-FULL[0]-1;
 function sunFollow(f){const x=Math.round(f[0]/32)*32,y=Math.round(f[1]/32)*32,g=GH(x,y);sun.position.set(x-640,1640+g,y-1120);sun.target.position.set(x,g,y);sun.target.updateMatrixWorld()}
 const PV=T?new T.Vector3():null;
 let actCam=null;
@@ -723,7 +736,7 @@ function scaleAt(x,y){const a=proj(x-5,y,1),b=proj(x+5,y,1),c=proj(x,y-5,1),d=pr
 function gRing(x,y,r){let up=true;cx.beginPath();for(let k=0;k<=28;k++){const px=x+Math.cos(k/28*6.2832)*r,py=y+Math.sin(k/28*6.2832)*r,q=proj(px,py,GH(px,py));if(!q){up=true;continue}if(up)cx.moveTo(q[0],q[1]);else cx.lineTo(q[0],q[1]);up=false}cx.stroke()}
 function render3D(){
  sync3D();actCam=cam;if(cfg.view===2){updFollow();if(pcam&&fTgt)actCam=pcam}
- if(BIG()){const f=focusXY();if(f){if(actCam===cam)isoFollow(f);sunFollow(f)}}const fo=actCam!==cam;scn.fog=fo?FOG:null;scn.background=fo?SKY:null;ren.render(scn,actCam);
+ if(actCam===cam)isoFollow();if(BIG()){const f=focusXY();if(f)sunFollow(f)}const fo=actCam!==cam;scn.fog=fo?FOG:null;scn.background=fo?SKY:null;ren.render(scn,actCam);
  cx.setTransform(R,0,0,R,0,0);cx.clearRect(0,0,W,H);
  for(const p of parts){const q=proj(p.x,p.y,(p.h||0)+2+(1-p.life)*10);if(!q)continue;const s=scaleAt(p.x,p.y);if(!s)continue;cx.globalAlpha=p.life*p.a;cx.fillStyle=p.col;cx.beginPath();cx.arc(q[0],q[1],p.r*(2.2-p.life)*s,0,7);cx.fill()}cx.globalAlpha=1;
  if(FLAGPOS&&(state==='race'||state==='count')){const hs=cars.filter(c=>c.human);
@@ -737,7 +750,7 @@ function render3D(){
   const gl=cx.createRadialGradient(-3,0,0,-3,0,11*k+3);gl.addColorStop(0,'rgba(255,170,60,.55)');gl.addColorStop(1,'rgba(255,90,0,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(-3,0,11*k+3,0,7);cx.fill();
   const fg=cx.createLinearGradient(0,0,-L,0);fg.addColorStop(0,'rgba(140,190,255,.95)');fg.addColorStop(.22,'rgba(255,245,170,.95)');fg.addColorStop(.6,'rgba(255,140,30,.85)');fg.addColorStop(1,'rgba(255,50,0,0)');
   cx.fillStyle=fg;cx.beginPath();cx.moveTo(0,-2.2);cx.quadraticCurveTo(-L*.45,-4.5*k-2,-L,(Math.random()-.5)*2);cx.quadraticCurveTo(-L*.45,4.5*k+2,0,2.2);cx.closePath();cx.fill();cx.globalCompositeOperation='source-over';cx.restore()}
- if(BIG()&&state!=="edit")minimap(false);
+ if((BIG()||isoCut())&&state!=="edit")minimap(false);
  for(const c of cars)if(c.human){const q=proj(c.x,c.y,22+(c.h||0)+(c.gz||0));if(q)txt('P'+c.human,q[0],q[1]-6,10,c.human===1?'#ff6a5a':'#5aa0ff')}
 }
 ON3D=init3D();if(!ON3D)$('#gl').style.display='none';
