@@ -62,5 +62,5 @@ Draw the road where there are no solid objects, or the CPU cars will keep runnin
 
 - The map is stored in this browser (IndexedDB), not in the track code. To share a track with a map, send the track code and the `.glb` file.
 - A map with any trees or other objects of its own replaces the game's generated trees. A map with only terrain keeps them, in the style of the terrain picked in the editor. The terrain choice also colours the painted ground.
-- To change the map, load the new file again and save. **Remove 3D map** makes the track flat again.
+- To change the map, load the new file again and save. **Remove 3D map** makes the ground flat again, apart from any heights and banking set in the editor. While a track has a 3D map, its heights come only from the map.
 - `tools/make-sample-map.ps1` builds `sample-hills.glb` and shows the layout in code.
