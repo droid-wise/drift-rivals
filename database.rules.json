@@ -35,7 +35,7 @@
             ".validate": "newData.isString()"
           },
           "track": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11 && newData.val() != 1 && newData.val() % 1 == 0"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 14 && newData.val() != 1 && newData.val() % 1 == 0"
           },
           "mode": {
             ".validate": "newData.val() == 'time' || newData.val() == 'race'"
@@ -111,10 +111,10 @@
           ".indexOn": [
             "ms"
           ],
-          ".read": "auth != null && auth.token.email_verified == true && $track.matches(/^(0|[2-9]|1[01])$/) && query.orderByChild == 'ms' && query.limitToFirst != null && query.limitToFirst <= 10",
+          ".read": "auth != null && auth.token.email_verified == true && $track.matches(/^(0|[2-9]|1[0-4])$/) && query.orderByChild == 'ms' && query.limitToFirst != null && query.limitToFirst <= 10",
           "$uid": {
             ".read": "auth != null && auth.token.email_verified == true && auth.uid == $uid",
-            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && $track.matches(/^(0|[2-9]|1[01])$/) && newData.exists() && (!data.exists() || newData.child('ms').val() < data.child('ms').val())",
+            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && $track.matches(/^(0|[2-9]|1[0-4])$/) && newData.exists() && (!data.exists() || newData.child('ms').val() < data.child('ms').val())",
             ".validate": "newData.hasChildren(['nickname','ms'])",
             "nickname": {
               ".validate": "newData.val() == root.child('profiles').child($uid).child('nickname').val()"
@@ -133,8 +133,8 @@
       "v1": {
         "$track": {
           "$uid": {
-            ".read": "auth != null && auth.token.email_verified == true && $track.matches(/^(0|[2-9]|1[01])$/)",
-            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && $track.matches(/^(0|[2-9]|1[01])$/) && newData.exists() && newData.child('ms').val() == root.child('leaderboards/v1').child($track).child($uid).child('ms').val()",
+            ".read": "auth != null && auth.token.email_verified == true && $track.matches(/^(0|[2-9]|1[0-4])$/)",
+            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && $track.matches(/^(0|[2-9]|1[0-4])$/) && newData.exists() && newData.child('ms').val() == root.child('leaderboards/v1').child($track).child($uid).child('ms').val()",
             ".validate": "newData.hasChildren(['ms','frames','fly','look'])",
             "ms": {
               ".validate": "newData.isNumber() && newData.val() >= 5000 && newData.val() <= 600000"
