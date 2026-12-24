@@ -204,7 +204,7 @@ const TERR={
 let TER=null,PROPS=[];
 /* Road surfaces. A custom track's road lists one surface per section, the stretch from each track point to the next;
    '' or no list is asphalt. SEG and SRF give the section and surface (null = asphalt) at every track index. grip scales
-   the sideways grip of asphalt on the road itself; kerbs, verge and oil are the same on every surface. Unlike the terrain
+   the cornering, braking and acceleration of asphalt on the road itself; kerbs, verge and oil are the same on every surface. Unlike the terrain
    it changes lap times, so changing it clears a track's records. */
 const ROADS={
  gravel:{grip:.9,base:'#94836a',cols:['#7d6d56','#ab9a7f','#6f614d'],line:'rgba(255,255,255,.16)',mark:'rgba(255,255,255,.6)',skid:'rgba(62,46,26,.32)',dust:'#b8a684'},
@@ -497,10 +497,12 @@ function ai(c,dt){
  let curv=0;for(let j=8;j<=44;j+=6)curv=Math.max(curv,Math.abs(wrap(AN[(c.idx+look+j)%N]-AN[(c.idx+look)%N])));
  let lim=c.skill*Math.max(110,420-curv*260);
  // Brake before sharp bends, accounting for both the bend speed and the distance to it.
+ // The slipperiest surface on the way there sets how hard it can brake.
+ let hold=SRF[c.idx]?SRF[c.idx].grip:1;
  for(let j=8;j<=48;j+=8){
-  const at=(c.idx+j)%N,turn=Math.abs(wrap(AN[(at+12)%N]-AN[at]));
+  const at=(c.idx+j)%N;if(SRF[at])hold=Math.min(hold,SRF[at].grip);const turn=Math.abs(wrap(AN[(at+12)%N]-AN[at]));
   const bend=c.skill*Math.max(100,420-turn*290);
-  lim=Math.min(lim,Math.sqrt(bend*bend+2*470*j*STEP));
+  lim=Math.min(lim,Math.sqrt(bend*bend+2*470*hold*j*STEP));
  }
  if(off)lim=Math.min(lim,155);
  for(const other of cars){
@@ -519,12 +521,12 @@ function ai(c,dt){
 function phys(c,u,dt){
  const ca=Math.cos(c.a),sa=Math.sin(c.a);let vf=c.vx*ca+c.vy*sa,vr=-c.vx*sa+c.vy*ca;
  const n=near(c.x,c.y);let oil=false;for(const o of OIL)if((c.x-o.x)**2+(c.y-o.y)**2<o.r*o.r&&Math.abs((c.h||0)-(o.h||0))<8)oil=true;
- const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,drag=[.35,4.3,6.57][surf];
+ const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,hold=loose?loose.grip:1,drag=[.35,4.3,6.57][surf];
  if(c.human&&u.gas&&u.steer&&vf>90&&(c.slip===0||u.steer===c.sd)){c.sd=u.steer;c.slip=Math.min(1,c.slip+dt*1.5)}
  else c.slip=Math.max(0,c.slip-dt*(u.steer&&u.steer!==c.sd?2.78:u.gas?.96:1.91));
- const grip=(oil?.145:[3.33,2.05,7.7][surf]*(loose?loose.grip:1))*(1-.85*c.slip);
- c.thr=u.gas;if(u.gas)vf+=568*c.pow*(surf===2?.75:1)*dt;
- if(u.brake){if(vf>8)vf-=760*dt;else vf=Math.max(vf-300*dt,-150)}
+ const grip=(oil?.145:[3.33,2.05,7.7][surf]*hold)*(1-.85*c.slip);
+ c.thr=u.gas;if(u.gas)vf+=568*c.pow*(surf===2?.75:1)*hold*dt;
+ if(u.brake){if(vf>8)vf-=760*hold*dt;else vf=Math.max(vf-300*hold*dt,-150)}
  vf-=(vf*drag+vf*Math.abs(vf)*.00212)*dt;if(!u.gas&&!u.brake&&Math.abs(vf)<6)vf*=.9;
  const sp=Math.hypot(vf,vr);c.a+=u.steer*3.68*clamp(vf/90,-1,1)*(1-.3*Math.min(1,sp/380))*dt+c.sd*c.slip*c.slip*5.2*clamp(vf/220,0,1)*dt;
  vr*=Math.exp(-grip/1.15*(.45+.55*Math.min(1,Math.abs(vr)/70))*dt);c.vx=ca*vf-sa*vr;c.vy=sa*vf+ca*vr;
