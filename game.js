@@ -59,8 +59,9 @@ const seedFor=i=>{if(i<TRACKS.length)return i*977+5;let h=7;for(const ch of Stri
 let recs={},ghosts={};
 try{recs=JSON.parse(localStorage.getItem('slw94recs')||'{}');for(const k in rec)if(typeof rec[k]==='number'&&!(recs[k]&&recs[k].length))recs[k]=[{t:rec[k],n:'PLAYER',d:''}];
  for(let t=0;t<allT().length;t++){const g=localStorage.getItem('slw94g'+tk(t));if(g)ghosts[tk(t)]=JSON.parse(g)}}catch(e){}
+/* A custom track with a built-in layout is folded into that built-in, unless it has its own road surface or terrain. */
 {const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);let moved=false;
- CUSTOM=CUSTOM.filter(t=>{const b=TRACKS.findIndex(x=>same(x.ctrl,t.ctrl));if(b<0)return true;moved=true;
+ CUSTOM=CUSTOM.filter(t=>{const b=TRACKS.findIndex(x=>same(x.ctrl,t.ctrl));if(b<0||t.road||t.terr)return true;moved=true;
   if(recs[t.id]){recs[b]=(recs[b]||[]).concat(recs[t.id]).sort((x,y)=>x.t-y.t).slice(0,10);delete recs[t.id]}
   if(ghosts[t.id]&&(!ghosts[b]||ghosts[t.id].t<ghosts[b].t))ghosts[b]=ghosts[t.id];delete ghosts[t.id];
   try{localStorage.removeItem('slw94g'+t.id);if(ghosts[b])localStorage.setItem('slw94g'+b,JSON.stringify(ghosts[b]))}catch(e){}
@@ -139,10 +140,11 @@ function build(tr,sd,forceOil){
  WS=SIZES.includes(tr.size)?tr.size:1;WW=W*WS;WH=H*WS;Z=1/WS;TER=terrOf(tr.terr)||null;mapUse(tr);
  const p=tr.ctrl,n=p.length,raw=[];
  for(let i=0;i<n;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n],d=p[(i+2)%n];for(let k=0;k<24;k++){const t=k/24;raw.push([cr(a[0],b[0],c[0],d[0],t),cr(a[1],b[1],c[1],d[1],t)])}}
- S=[raw[0].slice()];let acc=0,next=STEP;
- for(let i=0;i<raw.length;i++){const a=raw[i],b=raw[(i+1)%raw.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);while(next<=acc+L){const t=(next-acc)/L;S.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);next+=STEP}acc+=L}
- const z=S[S.length-1];if(Math.hypot(z[0]-S[0][0],z[1]-S[0][1])<STEP*.6)S.pop();
- {const mx=(p[0][0]+p[1][0])/2,my=(p[0][1]+p[1][1])/2;let bi=0,bd=1e12;S.forEach((q,i)=>{const d=(q[0]-mx)**2+(q[1]-my)**2;if(d<bd){bd=d;bi=i}});S=S.slice(bi).concat(S.slice(0,bi))}
+ S=[raw[0].slice()];SEG=[0];let acc=0,next=STEP;
+ for(let i=0;i<raw.length;i++){const a=raw[i],b=raw[(i+1)%raw.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);while(next<=acc+L){const t=(next-acc)/L;S.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);SEG.push(i/24|0);next+=STEP}acc+=L}
+ const z=S[S.length-1];if(Math.hypot(z[0]-S[0][0],z[1]-S[0][1])<STEP*.6){S.pop();SEG.pop()}
+ {const mx=(p[0][0]+p[1][0])/2,my=(p[0][1]+p[1][1])/2;let bi=0,bd=1e12;S.forEach((q,i)=>{const d=(q[0]-mx)**2+(q[1]-my)**2;if(d<bd){bd=d;bi=i}});S=S.slice(bi).concat(S.slice(0,bi));SEG=SEG.slice(bi).concat(SEG.slice(0,bi))}
+ {const rd=roadsOf(tr.road,n);SRF=SEG.map(k=>ROADS[rd[k]]||null)}
  N=S.length;NG=null;nearBuild();AN=S.map((q,i)=>{const a=S[(i+N-1)%N],b=S[(i+1)%N];return Math.atan2(b[1]-a[1],b[0]-a[0])});
  OIL=!(cfg.oil||forceOil)?[]:tr.oilXY?tr.oilXY.map(([x,y])=>({x,y,r:22})):(tr.oil||[]).map(([f,o])=>{const i=Math.floor(f*N),q=S[i];return{x:q[0]-Math.sin(AN[i])*o,y:q[1]+Math.cos(AN[i])*o,r:22}});
  {const K=AN.map((_,i)=>Math.abs(wrap(AN[(i+6)%N]-AN[(i-6+N)%N])));GATES=[];
@@ -200,6 +202,20 @@ const TERR={
  seaside:{n:'Seaside',base:'#e6d5a2',cols:['#d8c48d','#f0e2b8','#dfcc97'],verge:['#c4a868','#b39757','#d2b87a'],water:['#2f8fc0','#3a9bca','#2883b3','#6bbcdc'],sky:'#8fd0ee',dust:'#cdb47c'},
  futuristic:{n:'Futuristic',tile:96,base:'#161c3c',cols:['#1a2146','#131834','#1d2550'],verge:['#3b3168','#332a5c','#473b7a'],sky:'#2b1c5c',dust:'#5a6ad0'}};
 let TER=null,PROPS=[];
+/* Road surfaces. A custom track's road lists one surface per section, the stretch from each track point to the next;
+   '' or no list is asphalt. SEG and SRF give the section and surface (null = asphalt) at every track index. grip scales
+   the sideways grip of asphalt on the road itself; kerbs, verge and oil are the same on every surface. Unlike the terrain
+   it changes lap times, so changing it clears a track's records. */
+const ROADS={
+ gravel:{grip:.9,base:'#94836a',cols:['#7d6d56','#ab9a7f','#6f614d'],line:'rgba(255,255,255,.16)',mark:'rgba(255,255,255,.6)',skid:'rgba(62,46,26,.32)',dust:'#b8a684'},
+ snow:{grip:.6,base:'#e4ebf2',cols:['#d3dde8','#f6f9fc','#c8d5e3'],line:'rgba(70,100,140,.3)',mark:'rgba(50,75,115,.6)',skid:'rgba(80,105,140,.34)',dust:'#ffffff'}};
+let SEG=[],SRF=[];
+const roadOf=v=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(ROADS,v)?v:'';
+const roadsOf=(v,n)=>Array.from({length:n},(_,i)=>roadOf(Array.isArray(v)?v[i]:''));
+/* Stretches of one surface along the road from track index a to b, as [from,to,surface]. */
+function roadRuns(a,b){const L=[];for(let k=a;k<b;k++){const s=SRF[(k%N+N)%N],l=L[L.length-1];if(l&&l[2]===s)l[1]=k+1;else L.push([k,k+1,s])}return L}
+/* The surface under a car: that of the nearest road, or of the car's own road where an overpass runs above or below it. */
+const roadAt=(c,i)=>SRF[Math.abs(ELV[i]-(c.h||0))<8?i:c.idx];
 const terrOf=v=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(TERR,v)?v:'';
 /* Seaside: how far the beach reaches from the middle of the road; beyond it is water. */
 const BEACH=HW+128;
@@ -247,11 +263,16 @@ const BLD=['#b7a58c','#9aa7b5','#c4bdb0','#a5705a','#7f8c9c','#d0c9b8'],UMB=['#e
 function paintBase(g,iso){
  const pat=(...a)=>g.createPattern(tileCanvas(...a),'repeat'),th=TER?TERR[TER]:null;
  const grass=th?g.createPattern(terrTile(TER),'repeat'):pat('#3c8a3a',['#357c33','#46993f','#2f6f2d'],420),sand=th?pat(th.verge[0],th.verge.slice(1),300):pat('#cdb47c',['#bba066','#dcc592'],300),tar=pat('#4a4d55',['#42454c','#555862','#3c3f45'],520);
+ /* The loose surfaces' patterns leave the random sequence alone, so the trees stay put when a surface changes. */
+ const top=new Map();{const s0=seed;for(const s of new Set(SRF))if(s)top.set(s,pat(s.base,s.cols,520));seed=s0}
  g.setLineDash([]);g.fillStyle=grass;g.fillRect(0,0,WW,WH);
  const path=r=>{g.beginPath();if(r){secPath(g,r[0],r[1]);return}g.moveTo(S[0][0],S[0][1]);for(let i=1;i<N;i++)g.lineTo(S[i][0],S[i][1]);g.closePath()};
  g.lineJoin='round';
  const st=(w,s,dash,r)=>{g.setLineDash(dash||[]);g.lineCap=dash||r?'butt':'round';g.lineWidth=w;g.strokeStyle=s;path(r);g.stroke()};
- const road=r=>{st(2*(HW+26),sand,null,r);st(2*HW+12,'#d63a2a',null,r);st(2*HW+12,'#f4f4f4',[16,16],r);st(2*HW,tar,null,r);st(2,'rgba(255,255,255,.26)',[20,24],r)};
+ /* Asphalt with its centre line (colour c), then any gravel and snow stretches over it. */
+ const lay=(r,c)=>{st(2*HW,tar,null,r);if(!top.size){st(2,c,[20,24],r);return}
+  for(const[a,b,s]of roadRuns(...(r||[0,N]))){if(s)st(2*HW,top.get(s),null,[a,b]);st(2,s?s.line:c,[20,24],[a,b])}};
+ const road=r=>{st(2*(HW+26),sand,null,r);st(2*HW+12,'#d63a2a',null,r);st(2*HW+12,'#f4f4f4',[16,16],r);lay(r,'rgba(255,255,255,.26)')};
  /* Seaside: the land is a beach that follows the road, with shallows and foam where it meets the sea. */
  if(TER==='seaside'&&!HM){g.fillStyle=g.createPattern(waterTile(),'repeat');g.fillRect(0,0,WW,WH);st(2*BEACH+56,'rgba(120,214,226,.35)');st(2*BEACH+28,'rgba(140,224,230,.5)');st(2*BEACH+8,'#f2fbf8');st(2*BEACH,'#cdb888');st(2*BEACH-14,grass)}
  st(2*(HW+28),'rgba(0,0,0,.15)');road();
@@ -260,19 +281,19 @@ function paintBase(g,iso){
  const marks=f=>{g.setLineDash([]);
  if(f(0)){g.save();g.translate(S[0][0],S[0][1]);g.rotate(AN[0]);
  for(let y=-HW,k=0;y<HW;y+=8,k++)for(let x=0;x<2;x++){g.fillStyle=(k+x)%2?'#111':'#fff';g.fillRect(-8+x*8,y,8,8)}g.restore()}
- g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2;
- for(let k=0;k<8;k++){const s=slot(k);if(!f(s.i))continue;g.save();g.translate(s.x,s.y);g.rotate(s.a);g.beginPath();g.moveTo(-14,-11);g.lineTo(18,-11);g.moveTo(18,-11);g.lineTo(18,11);g.moveTo(18,11);g.lineTo(-14,11);g.stroke();g.restore()}
+ g.lineWidth=2;
+ for(let k=0;k<8;k++){const s=slot(k);if(!f(s.i))continue;g.strokeStyle=SRF[s.i]?SRF[s.i].mark:'rgba(255,255,255,.55)';g.save();g.translate(s.x,s.y);g.rotate(s.a);g.beginPath();g.moveTo(-14,-11);g.lineTo(18,-11);g.moveTo(18,-11);g.lineTo(18,11);g.moveTo(18,11);g.lineTo(-14,11);g.stroke();g.restore()}
  for(const o of OIL){if(!f(-1,o))continue;const r=g.createRadialGradient(o.x,o.y,2,o.x,o.y,o.r);r.addColorStop(0,'rgba(8,8,12,.95)');r.addColorStop(.7,'rgba(22,18,34,.85)');r.addColorStop(1,'rgba(22,18,34,0)');g.fillStyle=r;g.beginPath();g.ellipse(o.x,o.y,o.r,o.r*.75,o.x,0,7);g.fill();g.strokeStyle='rgba(150,100,230,.4)';g.beginPath();g.ellipse(o.x+3,o.y-2,o.r*.5,o.r*.28,o.y,0,7);g.stroke()}};
  marks(()=>true);
  /* Overpasses. Flat 2D: the raised road is redrawn on top as a bridge with parapets and a shadow. 3D ground texture:
     the raised road is grassed over (its deck is a mesh) and the road underneath is redrawn so it runs on unbroken. */
  for(const x of XS){if(x.up<0)continue;const L=x.P+BRM,u=[x.up-L,x.up+L];
   if(iso){st(2*(HW+28)+4,grass,null,[x.up-L+5,x.up+L-5]);st(2*(HW+28),'rgba(0,0,0,.15)',null,[x.lo-L,x.lo+L]);road([x.lo-L,x.lo+L])}
-  else{g.save();g.translate(10,14);st(2*HW+18,'rgba(0,0,0,.32)',null,[x.up-x.P-8,x.up+x.P+8]);g.restore();bridgeDeck(g,u,tar,st)}}
+  else{g.save();g.translate(10,14);st(2*HW+18,'rgba(0,0,0,.32)',null,[x.up-x.P-8,x.up+x.P+8]);g.restore();bridgeDeck(u,lay,st)}}
  if(XS.some(x=>x.up>=0)){const hi=(i,o)=>o?(o.h||0)>3:UPB[i]>=0&&ELV[i]>3;marks(iso?(i,o)=>{const k=o?near(o.x,o.y).i:i;return!hi(i,o)&&XS.some(x=>x.up>=0&&cdist(k,x.lo)<=x.P+BRM)}:hi)}
 }
 function secPath(g,k0,k1){for(let t=k0;t<=k1;t++){const q=S[(t+N)%N];if(t===k0)g.moveTo(q[0],q[1]);else g.lineTo(q[0],q[1])}}
-function bridgeDeck(g,r,tar,st){st(2*HW+18,'#55575e',null,r);st(2*HW+12,'#cfccc2',null,r);st(2*HW+12,'#a9a69c',[4,10],r);st(2*HW,tar,null,r);st(2,'rgba(255,255,255,.5)',[20,24],r)}
+function bridgeDeck(r,lay,st){st(2*HW+18,'#55575e',null,r);st(2*HW+12,'#cfccc2',null,r);st(2*HW+12,'#a9a69c',[4,10],r);lay(r,'rgba(255,255,255,.5)')}
 function paint(sd){
  seed=sd;const g=bg.getContext('2d');g.setTransform(BR,0,0,BR,0,0);paintBase(g);TREES=[];PROPS=[];
  /* 3D map: hill shading over the painted circuit, and the footprints of its solid objects. A map that brings its own
@@ -498,20 +519,21 @@ function ai(c,dt){
 function phys(c,u,dt){
  const ca=Math.cos(c.a),sa=Math.sin(c.a);let vf=c.vx*ca+c.vy*sa,vr=-c.vx*sa+c.vy*ca;
  const n=near(c.x,c.y);let oil=false;for(const o of OIL)if((c.x-o.x)**2+(c.y-o.y)**2<o.r*o.r&&Math.abs((c.h||0)-(o.h||0))<8)oil=true;
- const surf=n.d<HW+6?0:n.d<HW+28?1:2,drag=[.35,4.3,6.57][surf];
+ const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,drag=[.35,4.3,6.57][surf];
  if(c.human&&u.gas&&u.steer&&vf>90&&(c.slip===0||u.steer===c.sd)){c.sd=u.steer;c.slip=Math.min(1,c.slip+dt*1.5)}
  else c.slip=Math.max(0,c.slip-dt*(u.steer&&u.steer!==c.sd?2.78:u.gas?.96:1.91));
- const grip=(oil?.145:[3.33,2.05,7.7][surf])*(1-.85*c.slip);
+ const grip=(oil?.145:[3.33,2.05,7.7][surf]*(loose?loose.grip:1))*(1-.85*c.slip);
  c.thr=u.gas;if(u.gas)vf+=568*c.pow*(surf===2?.75:1)*dt;
  if(u.brake){if(vf>8)vf-=760*dt;else vf=Math.max(vf-300*dt,-150)}
  vf-=(vf*drag+vf*Math.abs(vf)*.00212)*dt;if(!u.gas&&!u.brake&&Math.abs(vf)<6)vf*=.9;
  const sp=Math.hypot(vf,vr);c.a+=u.steer*3.68*clamp(vf/90,-1,1)*(1-.3*Math.min(1,sp/380))*dt+c.sd*c.slip*c.slip*5.2*clamp(vf/220,0,1)*dt;
  vr*=Math.exp(-grip/1.15*(.45+.55*Math.min(1,Math.abs(vr)/70))*dt);c.vx=ca*vf-sa*vr;c.vy=sa*vf+ca*vr;
  const cb=Math.cos(c.a),sb=Math.sin(c.a),rx=c.x-cb*9,ry=c.y-sb*9,ox=-sb*7,oy=cb*7,w1=[rx+ox,ry+oy],w2=[rx-ox,ry-oy];
- const slide=Math.abs(vr);c.skid=(slide>55||(u.brake&&vf>120))&&!oil;c.sq=oil||surf!==0?0:Math.max(clamp((slide-45)/180,0,1),u.brake&&vf>120?.55:0);c.scr=surf===1&&sp>40?clamp((slide+sp*.15)/220,0,1):0;
- if(c.skid&&c.pw&&!(c.h>2)){sk.strokeStyle=surf===2?'rgba(70,45,15,.35)':'rgba(12,12,12,.3)';sk.lineWidth=3;sk.beginPath();sk.moveTo(c.pw[0][0],c.pw[0][1]);sk.lineTo(w1[0],w1[1]);sk.moveTo(c.pw[1][0],c.pw[1][1]);sk.lineTo(w2[0],w2[1]);sk.stroke();gDirty=true;gMark(w1[0],w1[1]);gMark(w2[0],w2[1]);
-  if((slide>110||c.slip>.4)&&rnd()<.3+c.slip*.4&&parts.length<260)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:(rnd()-.5)*30,vy:(rnd()-.5)*30,life:1,r:4,a:.45,col:surf===2?(TER?TERR[TER].dust:'#8a6a3a'):'#d8d8d8'})}
+ const slide=Math.abs(vr);c.skid=(slide>55||(u.brake&&vf>120))&&!oil;c.sq=oil||surf!==0||loose?0:Math.max(clamp((slide-45)/180,0,1),u.brake&&vf>120?.55:0);c.scr=(surf===1||loose)&&sp>40?clamp((slide+sp*.15)/220,0,1):0;
+ if(c.skid&&c.pw&&!(c.h>2)){sk.strokeStyle=surf===2?'rgba(70,45,15,.35)':loose?loose.skid:'rgba(12,12,12,.3)';sk.lineWidth=3;sk.beginPath();sk.moveTo(c.pw[0][0],c.pw[0][1]);sk.lineTo(w1[0],w1[1]);sk.moveTo(c.pw[1][0],c.pw[1][1]);sk.lineTo(w2[0],w2[1]);sk.stroke();gDirty=true;gMark(w1[0],w1[1]);gMark(w2[0],w2[1]);
+  if((slide>110||c.slip>.4)&&rnd()<.3+c.slip*.4&&parts.length<260)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:(rnd()-.5)*30,vy:(rnd()-.5)*30,life:1,r:4,a:.45,col:surf===2?(TER?TERR[TER].dust:'#8a6a3a'):loose?loose.dust:'#d8d8d8'})}
  if(surf===2&&sp>70&&rnd()<.2&&parts.length<260)parts.push({x:rx,y:ry,h:c.gz||0,vx:-c.vx*.1,vy:-c.vy*.1,life:1,r:3,a:.6,col:TER?TERR[TER].dust:'#6b4a22'});
+ if(loose&&sp>110&&rnd()<.12&&parts.length<200)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:-c.vx*.1,vy:-c.vy*.1,life:.8,r:3,a:.4,col:loose.dust});
   /* 3D map: gravity pulls the car down the slope it is on. */
  if(HM){const g1=GH(c.x+HCS,c.y)-GH(c.x-HCS,c.y),g2=GH(c.x,c.y+HCS)-GH(c.x,c.y-HCS);c.vx-=GSL*g1/(2*HCS)*dt;c.vy-=GSL*g2/(2*HCS)*dt}
  c.pw=[w1,w2];const ox0=c.x,oy0=c.y;c.x+=c.vx*dt;c.y+=c.vy*dt;
@@ -770,9 +792,9 @@ function sceneBuild(){sceneDirty=false;outerLook();
  fitCam()}
 /* An overpass deck: a slab with parapets swept along the raised road, on two piers either side of the road below. */
 function bridge3D(x){const L=x.P+BRM,g=new T.Group(),pos=[],col=[],C=new T.Color(),
-  prof=[[-HW-7,5,'#c9c6bc'],[-HW-3,5,'#b5b2a8'],[-HW-3,0,'#4a4d55'],[HW+3,0,'#b5b2a8'],[HW+3,5,'#c9c6bc'],[HW+7,5,'#9b988f'],[HW+7,-6,'#8a877f'],[-HW-7,-6,'#9b988f']];
+  prof=[[-HW-7,5,'#c9c6bc'],[-HW-3,5,'#b5b2a8'],[-HW-3,0,''],[HW+3,0,'#b5b2a8'],[HW+3,5,'#c9c6bc'],[HW+7,5,'#9b988f'],[HW+7,-6,'#8a877f'],[-HW-7,-6,'#9b988f']];
  const ring=k=>{const q=S[(k+N)%N],a=AN[(k+N)%N],nx=-Math.sin(a),ny=Math.cos(a),e=ELV[(k+N)%N],gq=GH(q[0],q[1]);return prof.map(([l,o])=>[q[0]+nx*l,gq+Math.max(0,e+o),q[1]+ny*l])};
- let A=ring(x.up-L);for(let t=-L+1;t<=L;t++){const B=ring(x.up+t);for(let m=0;m<prof.length;m++){const n=(m+1)%prof.length,v=[A[m],B[m],A[n],A[n],B[m],B[n]];C.set(prof[m][2]);for(const p of v){pos.push(p[0],p[1],p[2]);col.push(C.r,C.g,C.b)}}A=B}
+ let A=ring(x.up-L);for(let t=-L+1;t<=L;t++){const B=ring(x.up+t);for(let m=0;m<prof.length;m++){const n=(m+1)%prof.length,v=[A[m],B[m],A[n],A[n],B[m],B[n]];C.set(prof[m][2]||(SRF[(x.up+t-1+N)%N]||{base:'#4a4d55'}).base);for(const p of v){pos.push(p[0],p[1],p[2]);col.push(C.r,C.g,C.b)}}A=B}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.computeVertexNormals();
  const deck=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,shininess:8,specular:0x111111,flatShading:true,side:T.DoubleSide}));deck.castShadow=true;deck.receiveShadow=true;g.add(deck);
  const lo=S[x.lo],la=AN[x.lo],lnx=-Math.sin(la),lny=Math.cos(la);
@@ -1293,11 +1315,11 @@ function kcHelp(){const K=cfg.kb,kb=c=>`<kbd>${esc(keyName(c))}</kbd>`;
 kcHelp();
 /* ---------- track editor ---------- */
 const DEF=[[260,200],[600,165],[940,200],[1030,400],[940,600],[600,635],[260,600],[170,400]];
-let ED={id:null,name:'',size:1,ctrl:DEF.map(p=>p.slice()),oil:[],xing:[],map:null,terr:''},edXSel=-1,edXPos=null,edSel=-1,edDrag=-1,edMoved=false,edTool='pt',edUndoS=[],edProb=[],edPend=0,edDelArm=0,edMsgT=null;
-function edPush(){edUndoS.push(JSON.stringify([ED.ctrl,ED.oil,ED.size,ED.xing,ED.terr]));if(edUndoS.length>60)edUndoS.shift()}
-function edUndo(){const v=edUndoS.pop();if(!v)return;const u=JSON.parse(v);ED.ctrl=u[0];ED.oil=u[1];ED.size=u[2]||1;ED.xing=u[3]||[];ED.terr=terrOf(u[4]);edSizeSync();edSel=-1;edBuild()}
-function edSizeSync(){for(const x of $('#edSize').children)x.setAttribute('aria-selected',String(+x.dataset.z===ED.size));for(const x of $('#edTerr').children)x.setAttribute('aria-selected',String(x.dataset.t===ED.terr))}
-function edBuild(){edPend=0;build({ctrl:ED.ctrl,oilXY:ED.oil,size:ED.size,xing:ED.xing,map:ED.map,terr:ED.terr},4243,true);edMapUI();
+let ED={id:null,name:'',size:1,ctrl:DEF.map(p=>p.slice()),oil:[],xing:[],map:null,terr:'',road:[]},edBrush='gravel',edPaint=false,edXSel=-1,edXPos=null,edSel=-1,edDrag=-1,edMoved=false,edTool='pt',edUndoS=[],edProb=[],edPend=0,edDelArm=0,edMsgT=null;
+function edPush(){edUndoS.push(JSON.stringify([ED.ctrl,ED.oil,ED.size,ED.xing,ED.terr,ED.road]));if(edUndoS.length>60)edUndoS.shift()}
+function edUndo(){const v=edUndoS.pop();if(!v)return;const u=JSON.parse(v);ED.ctrl=u[0];ED.oil=u[1];ED.size=u[2]||1;ED.xing=u[3]||[];ED.terr=terrOf(u[4]);ED.road=u[5];edSizeSync();edSel=-1;edBuild()}
+function edSizeSync(){for(const x of $('#edSize').children)x.setAttribute('aria-selected',String(+x.dataset.z===ED.size));for(const x of $('#edTerr').children)x.setAttribute('aria-selected',String(x.dataset.t===ED.terr));for(const x of $('#edRoad').children)x.setAttribute('aria-selected',String(x.dataset.r===edBrush))}
+function edBuild(){edPend=0;ED.road=roadsOf(ED.road,ED.ctrl.length);build({ctrl:ED.ctrl,oilXY:ED.oil,size:ED.size,xing:ED.xing,map:ED.map,terr:ED.terr,road:ED.road},4243,true);edMapUI();
  /* Overpasses follow their crossing as points are dragged; one whose crossing has gone (the roads no longer cross) is dropped. */
  ED.xing=XS.filter(x=>x.up>=0).map(x=>[Math.round(x.x),Math.round(x.y),xdeg(AN[x.up])]);
  edXSel=-1;if(edXPos){let bd=80;XS.forEach((x,q)=>{const d=Math.hypot(x.x-edXPos[0],x.y-edXPos[1]);if(d<bd){bd=d;edXSel=q}})}edXPos=edXSel>=0?[XS[edXSel].x,XS[edXSel].y]:null;
@@ -1332,44 +1354,51 @@ function edShow(text,warn){const m=$('#edMsg');if(text){m.textContent=text;m.cla
  m.classList.toggle('warn',out.length>0);
  m.textContent=out.length?out.join(' '):'Looks good: '+GATES.length+' corners with checkpoint flags, lap length '+Math.round(N*STEP)+' px'+(XS.length?', '+XS.length+' crossing'+(XS.length>1?'s':'')+' ('+XS.filter(x=>x.up>=0).length+' overpass'+(XS.filter(x=>x.up>=0).length===1?'':'es')+')':'')+'. Drive between the flags or the lap won\'t count.';}
 function edOpen(){if(state==='race'||state==='count')return;const t=allT()[cfg.track];
- if(cfg.track>=TRACKS.length)edLoad({id:t.id,name:t.name,size:t.size,ctrl:t.ctrl,oil:t.oilXY||[],xing:t.xing,map:t.map,terr:t.terr});else edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});
+ if(cfg.track>=TRACKS.length)edLoad({id:t.id,name:t.name,size:t.size,ctrl:t.ctrl,oil:t.oilXY||[],xing:t.xing,map:t.map,terr:t.terr,road:t.road});else edLoad({id:null,name:'My track '+(CUSTOM.length+1),ctrl:DEF,oil:[]});
  state='edit';engines(false);cars=[];parts=[];$('#res').classList.remove('on');$('#recs').classList.remove('on');$('#setupSec').hidden=true;$('#editor').hidden=false;
  cv.style.cursor='crosshair';cv.style.touchAction='none';edBuild();const r=$('.screen').getBoundingClientRect();if(r.top<0)$('.screen').scrollIntoView({block:'start',behavior:'smooth'})}
-function edLoad(t){ED={id:t.id||null,name:t.name||'My track',size:SIZES.includes(t.size)?t.size:1,ctrl:t.ctrl.map(p=>[p[0]|0,p[1]|0]),oil:(t.oil||[]).map(p=>[p[0]|0,p[1]|0]),xing:(Array.isArray(t.xing)?t.xing:[]).map(p=>[p[0]|0,p[1]|0,p[2]|0]),map:t.map&&t.map.k?{k:String(t.map.k),name:String(t.map.name||'map.glb').slice(0,40)}:null,terr:terrOf(t.terr)};edXSel=-1;edXPos=null;$('#edName').value=ED.name;edSel=-1;edUndoS=[];edDelArm=0;$('#edDelTrack').textContent='Delete this track';$('#edDelTrack').disabled=!ED.id;edSizeSync()}
+function edLoad(t){ED={id:t.id||null,name:t.name||'My track',size:SIZES.includes(t.size)?t.size:1,ctrl:t.ctrl.map(p=>[p[0]|0,p[1]|0]),oil:(t.oil||[]).map(p=>[p[0]|0,p[1]|0]),xing:(Array.isArray(t.xing)?t.xing:[]).map(p=>[p[0]|0,p[1]|0,p[2]|0]),map:t.map&&t.map.k?{k:String(t.map.k),name:String(t.map.name||'map.glb').slice(0,40)}:null,terr:terrOf(t.terr),road:roadsOf(t.road,t.ctrl.length)};edXSel=-1;edXPos=null;$('#edName').value=ED.name;edSel=-1;edUndoS=[];edDelArm=0;$('#edDelTrack').textContent='Delete this track';$('#edDelTrack').disabled=!ED.id;edSizeSync()}
 function edClose(){$('#editor').hidden=true;$('#setupSec').hidden=false;cv.style.cursor='';cv.style.touchAction='';edSel=-1;renderTracks();syncDeck();toMenu();mapGC()}
 function edPt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*WW,(e.clientY-r.top)/r.height*WH]}
 function edInsertAt(x,y){const p=ED.ctrl,n=p.length;let bi=n,bd=1e12;for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1,t=clamp(((x-a[0])*dx+(y-a[1])*dy)/L,0,1),d=Math.hypot(a[0]+dx*t-x,a[1]+dy*t-y);if(d<bd){bd=d;bi=i+1}}return bi}
 cv.addEventListener('pointerdown',e=>{if(state!=='edit')return;e.preventDefault();const[x,y]=edPt(e),px=x,py=y;
  if(edTool==='x'){let bq=-1,bd=70;XS.forEach((x,q)=>{const d=Math.hypot(x.x-px,x.y-py);if(d<bd){bd=d;bq=q}});
   if(bq<0){edShow(XS.length?'Click one of the crossings (white rings).':'This track has no crossings yet.',1);return}edXSel=bq;edXPos=[XS[bq].x,XS[bq].y];edXUI();return}
+ if(edTool==='road'){edPush();if(edPaintAt(x,y)){edPaint=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}}else{edUndoS.pop();edShow('Click on the road to paint that section.',1)}return}
  if(edTool==='oil'){const oi=ED.oil.findIndex(o=>Math.hypot(o[0]-x,o[1]-y)<26);
   if(oi>=0){edPush();ED.oil.splice(oi,1);edBuild()}else if(near(x,y).d>=HW-14)edShow('Oil spots go on the asphalt.',1);else if(ED.oil.length>=8)edShow('Up to 8 oil spots per track.',1);else{edPush();ED.oil.push([Math.round(x),Math.round(y)]);edBuild()}return}
  const hit=ED.ctrl.findIndex(p=>Math.hypot(p[0]-x,p[1]-y)<18/Z);edPush();
  if(hit>=0){edSel=edDrag=hit;edMoved=false}
- else{if(ED.ctrl.length>=MAXP){edUndoS.pop();edShow('Up to '+MAXP+' points per track.',1);return}const i=edInsertAt(x,y);ED.ctrl.splice(i,0,[clamp(Math.round(x),10,WW-10),clamp(Math.round(y),10,WH-10)]);edSel=edDrag=i;edMoved=true;edBuild()}
+ else{if(ED.ctrl.length>=MAXP){edUndoS.pop();edShow('Up to '+MAXP+' points per track.',1);return}const i=edInsertAt(x,y);ED.ctrl.splice(i,0,[clamp(Math.round(x),10,WW-10),clamp(Math.round(y),10,WH-10)]);ED.road.splice(i,0,ED.road[i-1]);edSel=edDrag=i;edMoved=true;edBuild()}
  try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(state!=='edit'||edDrag<0)return;const[x,y]=edPt(e);ED.ctrl[edDrag]=[clamp(Math.round(x),10,WW-10),clamp(Math.round(y),10,WH-10)];edMoved=true;edSoon()});
-const edUp=()=>{if(edDrag<0)return;if(!edMoved)edUndoS.pop();edDrag=-1;edBuild()};cv.addEventListener('pointerup',edUp);cv.addEventListener('pointercancel',edUp);
-function edDelPt(){if(edSel<0){edShow('Click a point first to select it.',1);return}if(ED.ctrl.length<=4){edShow('A track needs at least 4 points.',1);return}edPush();ED.ctrl.splice(edSel,1);edSel=-1;edBuild()}
-$('#edTool').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;edTool=b.dataset.m;for(const x of $('#edTool').children)x.setAttribute('aria-selected',String(x===b));if(edTool==='x'&&edXSel<0&&XS.length===1){edXSel=0;edXPos=[XS[0].x,XS[0].y];edXUI()}});
+cv.addEventListener('pointermove',e=>{if(state==='edit'&&edPaint){edPaintAt(...edPt(e));return}if(state!=='edit'||edDrag<0)return;const[x,y]=edPt(e);ED.ctrl[edDrag]=[clamp(Math.round(x),10,WW-10),clamp(Math.round(y),10,WH-10)];edMoved=true;edSoon()});
+const edUp=()=>{edPaint=false;if(edDrag<0)return;if(!edMoved)edUndoS.pop();edDrag=-1;edBuild()};cv.addEventListener('pointerup',edUp);cv.addEventListener('pointercancel',edUp);
+function edDelPt(){if(edSel<0){edShow('Click a point first to select it.',1);return}if(ED.ctrl.length<=4){edShow('A track needs at least 4 points.',1);return}edPush();ED.ctrl.splice(edSel,1);ED.road.splice(edSel,1);edSel=-1;edBuild()}
+function edToolSet(m){edTool=m;for(const x of $('#edTool').children)x.setAttribute('aria-selected',String(x.dataset.m===m))}
+$('#edTool').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;edToolSet(b.dataset.m);if(edTool==='x'&&edXSel<0&&XS.length===1){edXSel=0;edXPos=[XS[0].x,XS[0].y];edXUI()}});
 $('#edDel').addEventListener('click',edDelPt);
 /* Map size: the layout is scaled with the map so the circuit grows into the new space; the track itself stays the same width. */
 $('#edSize').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ns=+b.dataset.z;if(ns===ED.size)return;edPush();const f=ns/ED.size,sc=p=>[Math.round(p[0]*f),Math.round(p[1]*f)];
  ED.ctrl=ED.ctrl.map(sc);ED.oil=ED.oil.map(sc);ED.xing=ED.xing.map(p=>sc(p).concat(p[2]));if(edXPos)edXPos=sc(edXPos);ED.size=ns;edSel=-1;edSizeSync();edBuild();edShow('Map is now '+(ns===1?'normal size':ns+'× bigger')+'. The view zooms out to fit it.')});$('#edUndo').addEventListener('click',edUndo);
 /* Terrain: only the scenery changes, so the layout, records and ghost stay. */
 $('#edTerr').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.t===ED.terr)return;edPush();ED.terr=terrOf(b.dataset.t);edSizeSync();edBuild();edShow('Terrain: '+b.textContent+'. Save the track to keep it.')});
-$('#edStart').addEventListener('click',()=>{edPush();ED.ctrl.push(ED.ctrl.shift());edSel=-1;edBuild()});
-$('#edRev').addEventListener('click',()=>{edPush();ED.ctrl.reverse();edSel=-1;edBuild()});
-$('#edNew').addEventListener('click',()=>{edPush();ED.ctrl=DEF.map(p=>[p[0]*ED.size,p[1]*ED.size]);ED.oil=[];ED.xing=[];edSel=-1;edBuild()});
+/* Road surface: pick one, then click or drag along the road to paint sections. It changes the grip, so saving clears the records. */
+const edRoadName=()=>{const q=ROADS[edBrush];return(q?edBrush:'asphalt')+(q?' ('+Math.round(100-q.grip*100)+'% less grip)':'')};
+function edPaintAt(x,y){const n=near(x,y);if(n.d>HW+28)return false;const k=SEG[n.i];if(ED.road[k]!==edBrush){ED.road[k]=edBrush;edBuild()}return true}
+$('#edRoad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;edBrush=roadOf(b.dataset.r);edSizeSync();edToolSet('road');edShow('Click or drag along the road to paint it with '+edRoadName()+'.')});
+$('#edRoadAll').addEventListener('click',()=>{edPush();ED.road=ED.ctrl.map(()=>edBrush);edBuild();edShow('The whole track is now '+edRoadName()+'. Save the track to keep it.')});
+$('#edStart').addEventListener('click',()=>{edPush();ED.ctrl.push(ED.ctrl.shift());ED.road.push(ED.road.shift());edSel=-1;edBuild()});
+$('#edRev').addEventListener('click',()=>{edPush();ED.ctrl.reverse();ED.road.reverse();ED.road.push(ED.road.shift());edSel=-1;edBuild()});
+$('#edNew').addEventListener('click',()=>{edPush();ED.ctrl=DEF.map(p=>[p[0]*ED.size,p[1]*ED.size]);ED.oil=[];ED.xing=[];ED.road=[];edSel=-1;edBuild()});
 $('#edDup').addEventListener('click',()=>{const t=allT()[cfg.track];build(t,seedFor(cfg.track),true);const oil=OIL.map(o=>[Math.round(o.x),Math.round(o.y)]);
- edLoad({id:null,name:(t.name+' copy').slice(0,20),size:t.size,ctrl:t.ctrl,oil:t.oilXY||oil,xing:t.xing,map:t.map,terr:t.terr});edBuild();edShow('Copied '+t.name+'. Saving makes it a new track.')});
+ edLoad({id:null,name:(t.name+' copy').slice(0,20),size:t.size,ctrl:t.ctrl,oil:t.oilXY||oil,xing:t.xing,map:t.map,terr:t.terr,road:t.road});edBuild();edShow('Copied '+t.name+'. Saving makes it a new track.')});
 $('#edName').addEventListener('input',e=>{ED.name=e.target.value.slice(0,20)});
 function edSave(){const name=($('#edName').value.trim()||'My track').slice(0,20);const oil=ED.oil.filter(o=>near(o[0],o[1]).d<HW);
- const obj={id:ED.id||('c'+Date.now().toString(36)),name,ctrl:ED.ctrl.map(p=>[p[0]|0,p[1]|0]),oilXY:oil,size:ED.size};if(ED.xing.length)obj.xing=ED.xing.map(p=>p.slice());if(ED.map)obj.map={k:ED.map.k,name:ED.map.name};if(ED.terr)obj.terr=ED.terr;let reset=false;
+ const obj={id:ED.id||('c'+Date.now().toString(36)),name,ctrl:ED.ctrl.map(p=>[p[0]|0,p[1]|0]),oilXY:oil,size:ED.size};if(ED.xing.length)obj.xing=ED.xing.map(p=>p.slice());if(ED.map)obj.map={k:ED.map.k,name:ED.map.name};if(ED.terr)obj.terr=ED.terr;if(ED.road.some(Boolean))obj.road=ED.road.slice();let reset=false,relaid=false;
  const i=CUSTOM.findIndex(t=>t.id===obj.id);
- if(i>=0){const o=CUSTOM[i];if(JSON.stringify([o.ctrl,o.oilXY,o.size||1,o.xing||[],o.map?o.map.k:0])!==JSON.stringify([obj.ctrl,obj.oilXY,obj.size,obj.xing||[],obj.map?obj.map.k:0])&&(recs[obj.id]||ghosts[obj.id]||PB[obj.id])){delete recs[obj.id];delete ghosts[obj.id];delete PB[obj.id];savePB();saveRecs();saveGhost(obj.id);reset=true}CUSTOM[i]=obj}else CUSTOM.push(obj);
+ if(i>=0){const o=CUSTOM[i];if(JSON.stringify([o.ctrl,o.oilXY,o.size||1,o.xing||[],o.map?o.map.k:0,roadsOf(o.road,o.ctrl.length)])!==JSON.stringify([obj.ctrl,obj.oilXY,obj.size,obj.xing||[],obj.map?obj.map.k:0,ED.road])&&(recs[obj.id]||ghosts[obj.id]||PB[obj.id])){delete recs[obj.id];delete ghosts[obj.id];delete PB[obj.id];savePB();saveRecs();saveGhost(obj.id);reset=true;relaid=roadsOf(o.road,o.ctrl.length).join()===ED.road.join()}CUSTOM[i]=obj}else CUSTOM.push(obj);
  ED.id=obj.id;ED.oil=oil;ED.name=name;$('#edName').value=name;saveTracks();cfg.track=TRACKS.length+CUSTOM.findIndex(t=>t.id===obj.id);cfg.trackKey=obj.id;save();renderTracks();syncDeck();
- $('#edDelTrack').disabled=false;edBuild();mapGC();edShow('Saved "'+name+'".'+(reset?' Its old lap records and ghost were cleared because the layout changed.':''))}
+ $('#edDelTrack').disabled=false;edBuild();mapGC();edShow('Saved "'+name+'".'+(reset?' Its old lap records and ghost were cleared because the '+(relaid?'layout':'road surface')+' changed.':''))}
 $('#edSave').addEventListener('click',edSave);
 $('#edRace').addEventListener('click',()=>{edSave();$('#editor').hidden=true;menuTab('local');cv.style.cursor='';cv.style.touchAction='';edSel=-1;start()});
 $('#edClose').addEventListener('click',edClose);
@@ -1380,7 +1409,7 @@ $('#edDelTrack').addEventListener('click',()=>{if(!ED.id)return;if(!edDelArm){ed
 /* Use the track drawn in Blender: pick the smallest map size that holds it, centre it, and fit it into the editor's 40 points. */
 function edMapTrack(){if(!MAP||!MAP.path||!ED.map||MAP.k!==ED.map.k)return 0;const P=MAP.path.map(p=>[p[0]*MPU,p[1]*MPU]);
  const ex=Math.max(...P.map(p=>Math.abs(p[0]))),ey=Math.max(...P.map(p=>Math.abs(p[1]))),sz=SIZES.find(s=>600*s>=ex+90&&400*s>=ey+90)||SIZES[SIZES.length-1];
- edPush();ED.size=sz;ED.ctrl=simplifyLoop(P.map(p=>[clamp(Math.round(600*sz+p[0]),10,1200*sz-10),clamp(Math.round(400*sz+p[1]),10,800*sz-10)]),MAXP);ED.oil=[];ED.xing=[];
+ edPush();ED.size=sz;ED.ctrl=simplifyLoop(P.map(p=>[clamp(Math.round(600*sz+p[0]),10,1200*sz-10),clamp(Math.round(400*sz+p[1]),10,800*sz-10)]),MAXP);ED.oil=[];ED.xing=[];ED.road=[];
  edSel=-1;edXPos=null;edSizeSync();edBuild();return ED.ctrl.length}
 function edMapUI(){const has=!!ED.map,ok=MAPOK();$('#edMap').disabled=!ok;$('#edMapOff').disabled=!has;$('#edMapTrk').hidden=!(has&&MAP&&MAP.k===ED.map.k&&MAP.path);
  $('#edMapNote').textContent=!ok?'3D maps need WebGL and the 3D loader, which did not load in this browser.':
@@ -1398,13 +1427,13 @@ $('#edMapTrk').addEventListener('click',()=>{const tn=edMapTrack();if(tn)edShow(
 $('#edMap').addEventListener('click',()=>$('#edMapF').click());
 $('#edMapF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)edMapFile(f.name,await f.arrayBuffer())});
 $('#edMapOff').addEventListener('click',()=>{if(!ED.map)return;ED.map=null;edBuild();edShow('3D map removed: the ground is flat again. Save to keep it that way.')});
-const edEnc=()=>'SLW1:'+btoa(unescape(encodeURIComponent(JSON.stringify({n:($('#edName').value.trim()||'My track').slice(0,20),c:ED.ctrl,o:ED.oil,s:ED.size,x:ED.xing,t:ED.terr||undefined}))));
+const edEnc=()=>'SLW1:'+btoa(unescape(encodeURIComponent(JSON.stringify({n:($('#edName').value.trim()||'My track').slice(0,20),c:ED.ctrl,o:ED.oil,s:ED.size,x:ED.xing,t:ED.terr||undefined,r:ED.road.some(Boolean)?ED.road:undefined}))));
 $('#edCopy').addEventListener('click',()=>{const code=edEnc(),box=$('#edCode');const fb=()=>{box.value=code;box.focus();box.select();edShow('Copy the code from the box and send it to a friend.')};
  try{navigator.clipboard.writeText(code).then(()=>edShow('Track code copied. Send it to a friend.'),fb)}catch(_){fb()}});
 $('#edImport').addEventListener('click',()=>{try{const raw=$('#edCode').value.trim().replace(/^SLW1:/,'');const d=JSON.parse(decodeURIComponent(escape(atob(raw))));
   const sz=SIZES.includes(d.s)?d.s:1,okP=p=>Array.isArray(p)&&p.length===2&&p.every(v=>typeof v==='number'&&isFinite(v))&&p[0]>=0&&p[0]<=W*sz&&p[1]>=0&&p[1]<=H*sz;
   if(!Array.isArray(d.c)||d.c.length<4||d.c.length>MAXP||!d.c.every(okP))throw 0;const oil=Array.isArray(d.o)?d.o.filter(okP).slice(0,8):[],xing=Array.isArray(d.x)?d.x.filter(p=>Array.isArray(p)&&p.length===3&&okP(p.slice(0,2))&&typeof p[2]==='number'&&isFinite(p[2])).slice(0,20):[];
-  edPush();edLoad({id:null,name:String(d.n||'Shared track').slice(0,20),size:sz,ctrl:d.c,oil,xing,terr:d.t});edBuild();$('#edCode').value='';edShow('Loaded "'+ED.name+'". Save it to add it to your circuits.')}
+  edPush();edLoad({id:null,name:String(d.n||'Shared track').slice(0,20),size:sz,ctrl:d.c,oil,xing,terr:d.t,road:d.r});edBuild();$('#edCode').value='';edShow('Loaded "'+ED.name+'". Save it to add it to your circuits.')}
  catch(_){edShow('That code could not be read. Check it was copied completely.',1)}});
 function renderEdit(){cx.setTransform(R,0,0,R,0,0);cx.drawImage(bg,0,0,W,H);cx.setTransform(R*Z,0,0,R*Z,0,0);const iz=1/Z;
  cx.fillStyle='rgba(255,255,255,.75)';for(let i=30;i<N;i+=55){const[x,y]=S[i],a=AN[i];cx.save();cx.translate(x,y);cx.rotate(a);cx.scale(iz,iz);cx.beginPath();cx.moveTo(9,0);cx.lineTo(-5,-7);cx.lineTo(-1,0);cx.lineTo(-5,7);cx.closePath();cx.fill();cx.restore()}
@@ -1417,7 +1446,7 @@ function renderEdit(){cx.setTransform(R,0,0,R,0,0);cx.drawImage(bg,0,0,W,H);cx.s
   cx.save();cx.translate(x.x,x.y);cx.scale(iz,iz);cx.font=(big?9:7)+'px "Press Start 2P",monospace';cx.textAlign='center';cx.fillStyle=sel?'#000':'#fff';cx.fillText(x.up>=0?'OVER':'FLAT',0,(big?4:3));cx.restore()});
  ED.ctrl.forEach((p,i)=>{const s=i===edSel;cx.fillStyle=s?'#ffd23f':i===0||i===1?'#ff8a7a':'#ffffff';cx.strokeStyle='#000';cx.lineWidth=2.5*iz;cx.beginPath();cx.arc(p[0],p[1],(s?11:8)*iz,0,7);cx.fill();cx.stroke()});
  cx.setTransform(R,0,0,R,0,0);cx.fillStyle='rgba(0,0,0,.6)';cx.beginPath();cx.roundRect(W/2-380,8,760,34,8);cx.fill();
- txt(edTool==='x'?'CROSSINGS: CLICK A CROSSING, THEN PICK FLAT OR OVERPASS BELOW':edTool==='oil'?'OIL TOOL: CLICK THE ASPHALT TO ADD · CLICK A SPOT TO REMOVE':'CLICK TO ADD A POINT · DRAG TO MOVE · SELECT + DEL TO REMOVE',W/2,31,11,'#fff')}$('#again').addEventListener('click',start);$('#back').addEventListener('click',toMenu);
+ txt(edTool==='x'?'CROSSINGS: CLICK A CROSSING, THEN PICK FLAT OR OVERPASS BELOW':edTool==='road'?'SURFACE: CLICK OR DRAG ALONG THE ROAD TO PAINT '+(edBrush||'asphalt').toUpperCase():edTool==='oil'?'OIL TOOL: CLICK THE ASPHALT TO ADD · CLICK A SPOT TO REMOVE':'CLICK TO ADD A POINT · DRAG TO MOVE · SELECT + DEL TO REMOVE',W/2,31,11,'#fff')}$('#again').addEventListener('click',start);$('#back').addEventListener('click',toMenu);
 
 function previews(){for(const im of document.querySelectorAll('.cars img')){const b=im.closest('button'),h=im.closest('.seg').dataset.k==='look2'?2:1;im.src=lookSprite(+b.dataset.v,2,paintOf(h)).toDataURL()}}
 previews();
