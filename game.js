@@ -193,7 +193,7 @@ function hAt(k,x,y){if(!N||UPB[k]<0)return 0;const a=AN[k],f=clamp((Math.cos(a)*
    track without any). RF is the ground those make: a height grid that holds the road at its height and lean out to the
    kerbs and falls away to the flat ground beyond. GH reads it like the terrain of a 3D map, so everything that follows
    the ground follows it too. A track with a 3D map takes its heights from that map instead. */
-const HMAX=20,BMAX=20,REDGE=HW+6,BIN=2.5,BOUT=1.9,BPULL=2000;
+const HMAX=20,BMAX=20,REDGE=HW+6,BNK=1.25,BPULL=900;
 let SET=[],RZ=null,RB=null,RF=null;
 const numsOf=(v,n,lo,hi)=>Array.from({length:n},(_,i)=>{const q=Array.isArray(v)?+v[i]:0;return isFinite(q)?clamp(q,lo,hi):0});
 /* One value per track point to one per track index, without overshooting between points (monotone cubic). */
@@ -227,9 +227,8 @@ function reliefGrid(){const sea=TER==='seaside',RM=sea?70:420,L0=sea?30:90,R=RED
  let hi=0;for(let k=0;k<n;k++){const q=k%gw-mg,j=Math.floor(k/gw)-mg;if(d[k]<0&&(q<0||j<0||q*cs>WW||j*cs>WH))d[k]=0;if(d[k]>hi)hi=d[k]}
  RF={x0,gw,gh,cs,mg,d,hi}}
 /* What banking does to the tyres in a turn: q = how steeply the road falls towards the inside of the turn (negative if it
-   leans the wrong way). 20 degrees gives about 90% more or 70% less cornering grip, which with BPULL makes a corner about
-   10 to 15% faster or a third slower. */
-const bankGrip=q=>clamp(1+(q>0?BIN:BOUT)*q,.3,2);
+   leans the wrong way). 20 degrees gives about 45% more or less cornering grip. */
+const bankGrip=q=>clamp(1+BNK*q,.5,1.5);
 /* The share of its usual bend speed a CPU car keeps for the banking at track index k, turning by tw. */
 const bankPace=(k,tw)=>RB?Math.sqrt(bankGrip(RB[k]*clamp(tw*3,-1,1))):1;
 function localAt(x,y,k0){let bi=k0,bd=1e12;for(let j=-20;j<=20;j++){const i=(k0+j+N)%N,dx=S[i][0]-x,dy=S[i][1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i}}return bi}
