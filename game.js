@@ -612,11 +612,12 @@ function rise(c,dt){const g=GH(c.x,c.y),was=c.air||0;if(c.gz===undefined){c.gz=g
  c.gz=g;c.vz=(g-GH(c.x-c.vx*dt,c.y-c.vy*dt))/dt;c.air=0;return was>FLY?Math.max(0,c.vz-v):0}
 const NOKEYS={gas:0,brake:0,steer:0};
 function phys(c,u,dt){
- /* In the air the tyres do nothing: no engine, brakes, steering or grip until the car lands. */
+ /* In the air the tyres do nothing: no engine, brakes, steering or grip until the car lands. Air drag is
+    left out too, as there is no engine to work against it, so a jump costs only a few percent of the speed. */
  const thr=u.gas,fly=!!RF&&c.air>FLY;if(fly)u=NOKEYS;
  const ca=Math.cos(c.a),sa=Math.sin(c.a);let vf=c.vx*ca+c.vy*sa,vr=-c.vx*sa+c.vy*ca;
  const n=near(c.x,c.y);let oil=false;for(const o of OIL)if((c.x-o.x)**2+(c.y-o.y)**2<o.r*o.r&&Math.abs((c.h||0)-(o.h||0))<8)oil=true;
- const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,hold=loose?loose.grip:1,drag=fly?.1:[DRAG1,4.3,6.57][surf];
+ const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,hold=loose?loose.grip:1,drag=fly?.05:[DRAG1,4.3,6.57][surf];
  if(c.human&&u.gas&&u.steer&&vf>90&&(c.slip===0||u.steer===c.sd)){c.sd=u.steer;c.slip=Math.min(1,c.slip+dt*1.5)}
  else c.slip=Math.max(0,c.slip-dt*(u.steer&&u.steer!==c.sd?2.78:u.gas?.96:1.91));
  /* Raised or banked road: gx,gy = slope of the ground. Banking that leans into the turn holds the tyres better, leaning
@@ -629,7 +630,7 @@ function phys(c,u,dt){
  if(HM&&surf===0){sx=(GH(c.x+HCS,c.y)-GH(c.x-HCS,c.y))/(2*HCS);sy=(GH(c.x,c.y+HCS)-GH(c.x,c.y-HCS))/(2*HCS)}
  const extra=extraTop(c,u,vf,ca*sx+sa*sy,push,surf===0,dt);if(u.gas)vf+=(push+extra)*dt;
  if(u.brake){if(vf>8)vf-=760*hold*dt;else vf=Math.max(vf-300*hold*dt,-150)}
- vf-=(vf*drag+vf*Math.abs(vf)*DRAG2)*dt;if(!u.gas&&!u.brake&&Math.abs(vf)<6)vf*=.9;
+ vf-=(vf*drag+(fly?0:vf*Math.abs(vf)*DRAG2))*dt;if(!u.gas&&!u.brake&&Math.abs(vf)<6)vf*=.9;
  const sp=Math.hypot(vf,vr);c.a+=u.steer*3.68*clamp(vf/90,-1,1)*(1-.3*Math.min(1,sp/380))*dt+(fly?0:c.sd*c.slip*c.slip*5.2*clamp(vf/220,0,1)*dt);
  vr*=Math.exp(-grip/1.15*(.45+.55*Math.min(1,Math.abs(vr)/70))*dt);c.vx=ca*vf-sa*vr;c.vy=sa*vf+ca*vr;
  const cb=Math.cos(c.a),sb=Math.sin(c.a),rx=c.x-cb*9,ry=c.y-sb*9,ox=-sb*7,oy=cb*7,w1=[rx+ox,ry+oy],w2=[rx-ox,ry-oy];
