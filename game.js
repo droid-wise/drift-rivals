@@ -435,7 +435,7 @@ function sprite(col){const c=document.createElement('canvas');c.width=40*R;c.hei
 
 let G=null,gT0=-1,gSpr=null;
 let cars=[],state='menu',raceT=0,countT=0,goT=0,paused=false,firstFin=-1,endT=0,parts=[],lastBeep=4,newRec=null;
-function mk(k,human,name,col){const s=slot(k);return{x:s.x,y:s.y,a:s.a,vx:0,vy:0,idx:s.i,dist:s.i-N,human,name,col,spr:sprite(col),done:-1,lapStart:0,best:1e9,fin:false,finT:0,skill:1,pow:1,h:0,up:false,lane:(rnd()-.5)*HW*.7,stuck:0,rev:0,pw:null,bumpT:0,slip:0,sd:0,gates:new Map(),miss:0,rec:[],spl:[],recMsg:0}}
+function mk(k,human,name,col){const s=slot(k);return{x:s.x,y:s.y,a:s.a,vx:0,vy:0,idx:s.i,dist:s.i-N,human,name,col,spr:sprite(col),done:-1,lapStart:0,best:1e9,fin:false,finT:0,skill:1,pow:1,h:0,up:false,lane:(rnd()-.5)*HW*.7,stuck:0,rev:0,xt:0,pw:null,bumpT:0,slip:0,sd:0,gates:new Map(),miss:0,rec:[],spl:[],recMsg:0}}
 function setup(demo){
  build(allT()[cfg.track],seedFor(cfg.track));seed=(Date.now()%1e6)|0;cars=[];let k=0;
  const pl=[cfg.look1,cfg.look2].slice(0,demo?0:cfg.p),free=[0,1,2,3,4].filter(l=>!pl.includes(l));let fi=0;
@@ -569,6 +569,8 @@ function ai(c,dt){
   const drop=RZ?2*GSL*(RZ[c.idx]-RZ[at]):0;
   lim=Math.min(lim,Math.sqrt(Math.max(bend*bend*.5,bend*bend+2*470*hold*j*STEP-drop)));
  }
+ /* On a straight the pace limit rises with the extra top speed; bends are taken as before. */
+ const cap=c.skill*420;if(lim>cap*.98)lim*=1+c.xt;
  if(off)lim=Math.min(lim,155);
  for(const other of cars){
   if(other===c||Math.abs(other.h-c.h)>10)continue;
@@ -581,12 +583,30 @@ function ai(c,dt){
  if(c.rev>0){c.rev-=dt;return{gas:0,brake:1,steer:-steer}}
  if(sp<8){if((c.stuck+=dt)>1.2){c.rev=.9;c.stuck=0}}else c.stuck=0;
  if(rnd()<.002)c.lane=clamp(c.lane+(rnd()-.5)*30,-HW*.45,HW*.45);
- return{gas:sp<lim?1:0,brake:sp>lim+45?1:0,steer}}
+ return{gas:sp<lim?1:0,brake:sp>lim+45?1:0,steer,cap,full:lim>cap*.98}}
+
+/* Extra top speed. A car that reaches its top speed gains another XRATE of it per second while it stays flat out, up to
+   XMAX, and loses the extra when it drops clearly below top speed. Top speed is where engine, drag and slope balance on
+   the surface it is on; downhill it never has to beat the flat-road figure. CPU cars have a pace limit (u.cap) that is
+   lower than that on asphalt, so for them the limit counts as top speed. */
+const XRATE=.01,XMAX=.03,DRAG1=.35,DRAG2=.00212;
+const topOf=a=>(Math.sqrt(DRAG1*DRAG1+4*DRAG2*Math.max(a,0))-DRAG1)/(2*DRAG2);
+/* Updates c.xt, the extra as a share of top speed, and returns the acceleration that takes the car there. */
+function extraTop(c,u,vf,slope,push,road,dt){
+ if(!road||vf<90){c.xt=0;return 0}
+ /* Within a step the engine acts before the drag, so cars settle one step of engine power below the balance point. */
+ const pull=GSL*slope,flat=topOf(push)-push*dt,top=Math.max(0,topOf(push-pull)-push*dt),ref=Math.min(flat,top,u.cap||1e9);
+ if(vf<ref*.98)c.xt=0;
+ const go=(u.cap?u.full:u.gas)&&c.xt<XMAX&&vf>=ref*.995&&vf<=Math.max(flat,top)*(1.01+c.xt);
+ if(go)c.xt=Math.min(XMAX,c.xt+XRATE*dt);
+ if(!u.gas||!c.xt)return 0;
+ let p=push;for(let k=0;k<3;k++){const t=top*(1+c.xt)+p*dt;p=DRAG1*t+DRAG2*t*t+pull}
+ return p-push+(go?XRATE*top:0)}
 
 function phys(c,u,dt){
  const ca=Math.cos(c.a),sa=Math.sin(c.a);let vf=c.vx*ca+c.vy*sa,vr=-c.vx*sa+c.vy*ca;
  const n=near(c.x,c.y);let oil=false;for(const o of OIL)if((c.x-o.x)**2+(c.y-o.y)**2<o.r*o.r&&Math.abs((c.h||0)-(o.h||0))<8)oil=true;
- const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,hold=loose?loose.grip:1,drag=[.35,4.3,6.57][surf];
+ const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,hold=loose?loose.grip:1,drag=[DRAG1,4.3,6.57][surf];
  if(c.human&&u.gas&&u.steer&&vf>90&&(c.slip===0||u.steer===c.sd)){c.sd=u.steer;c.slip=Math.min(1,c.slip+dt*1.5)}
  else c.slip=Math.max(0,c.slip-dt*(u.steer&&u.steer!==c.sd?2.78:u.gas?.96:1.91));
  /* Raised or banked road: gx,gy = slope of the ground. Banking that leans into the turn holds the tyres better, leaning
@@ -595,9 +615,11 @@ function phys(c,u,dt){
   /* Leaning into the turn, the slope itself also pulls the car round, which costs no speed. */
   if(lean>0)vr-=Math.sign(vr)*Math.min(Math.abs(vr),BPULL*lean*dt)}}
  const grip=(oil?.145:[3.33,2.05,7.7][surf]*hold)*(1-.85*c.slip)*bk;
- c.thr=u.gas;if(u.gas)vf+=568*c.pow*(surf===2?.75:1)*hold*dt;
+ c.thr=u.gas;const push=568*c.pow*(surf===2?.75:1)*hold;let sx=gx,sy=gy;
+ if(HM&&surf===0){sx=(GH(c.x+HCS,c.y)-GH(c.x-HCS,c.y))/(2*HCS);sy=(GH(c.x,c.y+HCS)-GH(c.x,c.y-HCS))/(2*HCS)}
+ const extra=extraTop(c,u,vf,ca*sx+sa*sy,push,surf===0,dt);if(u.gas)vf+=(push+extra)*dt;
  if(u.brake){if(vf>8)vf-=760*hold*dt;else vf=Math.max(vf-300*hold*dt,-150)}
- vf-=(vf*drag+vf*Math.abs(vf)*.00212)*dt;if(!u.gas&&!u.brake&&Math.abs(vf)<6)vf*=.9;
+ vf-=(vf*drag+vf*Math.abs(vf)*DRAG2)*dt;if(!u.gas&&!u.brake&&Math.abs(vf)<6)vf*=.9;
  const sp=Math.hypot(vf,vr);c.a+=u.steer*3.68*clamp(vf/90,-1,1)*(1-.3*Math.min(1,sp/380))*dt+c.sd*c.slip*c.slip*5.2*clamp(vf/220,0,1)*dt;
  vr*=Math.exp(-grip/1.15*(.45+.55*Math.min(1,Math.abs(vr)/70))*dt);c.vx=ca*vf-sa*vr;c.vy=sa*vf+ca*vr;
  const cb=Math.cos(c.a),sb=Math.sin(c.a),rx=c.x-cb*9,ry=c.y-sb*9,ox=-sb*7,oy=cb*7,w1=[rx+ox,ry+oy],w2=[rx-ox,ry-oy];
