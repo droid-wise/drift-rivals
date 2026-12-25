@@ -41,10 +41,10 @@ const TRACKS=[
     two chicanes and a hairpin at the back, and corners that lean inwards. The left-hand bowl (corner 3) and the 180 degree last corner,
     in the bottom right corner of the map, lean 18 degrees. */
  {name:'Banked',rev:6,size:5,terr:'seaside',ctrl:[[2991,3805],[2503,3805],[2079,3805],[1799,3804],[1627,3768],[1536,3707],[1488,3589],[1466,3391],[1474,3103],[1502,2899],[1569,2791],[1678,2745],[1853,2727],[2116,2728],[2298,2670],[2398,2558],[2436,2412],[2384,2271],[2285,2181],[2130,2144],[1923,2127],[1774,2074],[1686,1974],[1666,1817],[1737,1666],[1861,1583],[2066,1548],[2313,1542],[2473,1547],[2563,1581],[2608,1645],[2636,1745],[2670,1824],[2750,1875],[2909,1888],[3058,1867],[3133,1808],[3158,1725],[3190,1626],[3244,1570],[3345,1544],[3512,1543],[3767,1566],[3978,1654],[4078,1796],[4092,2003],[4043,2179],[3945,2270],[3755,2330],[3452,2351],[3172,2363],[2997,2374],[2886,2417],[2841,2482],[2840,2553],[2889,2624],[2985,2662],[3145,2675],[3336,2681],[3461,2709],[3517,2752],[3545,2835],[3569,2936],[3617,2999],[3725,3049],[3901,3062],[4157,3060],[4341,3059],[4460,3070],[4527,3110],[4576,3192],[4629,3307],[4699,3359],[4802,3372],[4969,3374],[5233,3373],[5489,3372],[5648,3388],[5748,3464],[5788,3592],[5750,3712],[5651,3789],[5509,3807],[5277,3805],[4909,3805],[4429,3805],[3949,3805],[3471,3805]],hgt:[3,3,3,3,3.5,3.5,4,4,4.5,5,5,5,5,4.5,4,4,4,4,4,5,5,5,5.5,6,5.5,5,4.5,4,3.5,3,2.5,2.5,2,2,2,2,2,2.5,3,3,3,3.5,3.5,3.5,4,4.5,5,5,5,4.5,4,3.5,3.5,3.5,3.5,3.5,3.5,4,4,4,4,4,4,4,4,4,4,4,3.5,3.5,3.5,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],bank:[0,0,0,7,11,13,12,6,0,0,0,0,-2,-10,-16,-18,-18,-18,-16,-10,-3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,3,9,14,15,13,14,12,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,17,18,18,18,17,11,0,0,0,0,0],oil:[]},
- /* Rallycross: the rallycross layout of Lydden Hill in England at half size (670 m a lap), on the Huge map. Route and
-    gravel sections traced from OpenStreetMap ((c) OpenStreetMap contributors, ODbL); heights from EU-DEM at one third.
-    Its hairpin is opened up so its two legs keep clear of each other. */
- {name:'Rallycross',rev:2,size:2,ctrl:[[939,1090],[807,1032],[686,991],[609,935],[487,845],[395,745],[369,654],[392,570],[452,520],[568,492],[663,503],[714,541],[758,625],[843,740],[1018,837],[1223,926],[1355,984],[1437,1042],[1507,1077],[1580,1073],[1625,1043],[1654,979],[1662,884],[1708,757],[1777,561],[1815,406],[1839,304],[1873,242],[1916,223],[1970,233],[2015,278],[2031,347],[2006,456],[1958,625],[1913,901],[1843,1161],[1741,1292],[1602,1367],[1429,1365],[1280,1278],[1204,1187],[1152,1127],[1099,1113],[1020,1119]],road:Array.from({length:44},(_,i)=>i>1&&i<16||i>35&&i<42?'gravel':''),hgt:[1,0.5,0.5,0,0,0.5,1.5,2.5,3,2.5,2.5,2,1,0.5,0.5,1,1,1.5,1.5,1.5,1.5,1.5,2,3.5,5.5,7,8,9.5,9.5,10,10,9.5,7.5,5.5,3,2,2.5,2.5,2,1.5,1,1,1,1],oil:[]},
+ /* Rallycross: based on the rallycross layout of Lydden Hill in England at half size, on the Giant map (900 m a lap).
+    The first half of the lap was traced from OpenStreetMap ((c) OpenStreetMap contributors, ODbL). The chicane on the
+    climb, the jump on the back straight and the banked left-hander after it are made up, and so are the heights there. */
+ {name:'Rallycross',rev:3,size:3,ctrl:[[1339,1570],[1207,1512],[1086,1471],[1009,1415],[887,1325],[795,1225],[769,1134],[792,1050],[852,1000],[968,972],[1063,983],[1114,1021],[1158,1105],[1243,1220],[1418,1317],[1623,1406],[1755,1464],[1837,1522],[1907,1557],[1980,1553],[2025,1523],[2054,1459],[2062,1360],[2072,1270],[2112,1212],[2175,1175],[2218,1125],[2230,1050],[2234,940],[2236,800],[2238,660],[2245,540],[2268,435],[2315,372],[2375,370],[2423,420],[2438,510],[2440,620],[2440,730],[2440,820],[2440,865],[2440,910],[2440,955],[2440,985],[2440,1040],[2440,1110],[2440,1200],[2440,1310],[2440,1410],[2450,1495],[2485,1570],[2548,1623],[2630,1648],[2730,1654],[2825,1672],[2892,1725],[2916,1805],[2890,1892],[2820,1955],[2710,1982],[2530,1978],[2330,1950],[2141,1910],[2002,1880],[1829,1845],[1680,1758],[1604,1667],[1552,1607],[1499,1593],[1420,1599]],road:Array.from({length:70},(_,i)=>i>1&&i<16||i>53&&i<68?'gravel':''),hgt:[1,0.5,0.5,0,0,0.5,1.5,2.5,3,2.5,2.5,2,1,0.5,0.5,1,1,1.5,1.5,1.5,1.5,1.5,1.8,2.2,2.6,3,3.5,4,5,6.5,8,9,9.5,10,10,9.7,9,8,7.2,6.8,7,7.7,8.7,8.5,6.8,5.6,5,4.5,4,4,4,4,4,3.5,3,3,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2,2,1.5,1,1,1,1],bank:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-6,-14,-17,-17,-12,-3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],oil:[]},
  /* Rally: a made-up 3 km gravel stage through a forest, on the Vast map, that climbs to 20 m and drops back down again and again. */
  {name:'Rally',size:5,terr:'forest',ctrl:[[1426,3422],[1849,3437],[2265,3417],[2658,3322],[2932,3198],[3222,3231],[3484,3383],[3873,3421],[4286,3381],[4677,3298],[4945,3253],[5109,3191],[5198,3124],[5223,3059],[5184,2990],[5084,2912],[4889,2870],[4579,2832],[4239,2755],[4004,2592],[3808,2560],[3672,2638],[3494,2721],[3253,2691],[3096,2546],[3081,2366],[3130,2123],[3236,1979],[3474,1916],[3846,1959],[4251,2056],[4669,2122],[4972,2111],[5154,2031],[5229,1932],[5205,1792],[5106,1706],[4912,1658],[4632,1590],[4455,1473],[4394,1345],[4443,1221],[4589,1101],[4834,1063],[5025,987],[5127,898],[5140,814],[5075,695],[4895,600],[4569,579],[4156,632],[3851,694],[3696,803],[3635,914],[3660,1003],[3747,1108],[3802,1288],[3756,1445],[3585,1543],[3295,1504],[3080,1299],[3050,1064],[2963,778],[2745,602],[2421,599],[2220,734],[2163,890],[2229,1032],[2391,1197],[2559,1342],[2606,1535],[2550,1671],[2368,1766],[2073,1710],[1792,1443],[1673,1200],[1705,980],[1682,794],[1524,618],[1226,576],[937,659],[803,852],[811,1031],[961,1206],[1176,1290],[1316,1403],[1369,1568],[1303,1693],[1129,1817],[886,1898],[742,2076],[745,2278],[894,2437],[1183,2495],[1586,2443],[1969,2443],[2198,2528],[2304,2647],[2310,2755],[2222,2877],[2021,2942],[1702,2924],[1291,2875],[988,2941],[814,3038],[746,3151],[780,3297],[889,3373],[1101,3413]],road:Array(109).fill('gravel'),hgt:[1,1,1,1.5,2,3,4,7,10,13.5,15.5,17,18,18.5,19.5,20,20,19,16.5,14,11.5,9.5,6.5,3.5,1.5,0.5,0,0.5,2.5,6.5,11,15,17.5,19,20,20,19,17.5,13.5,11,9,7,4.5,2,0.5,0,0,0,1,4,9.5,13,15,17,18,19,20,19.5,18,14,9.5,6,2,0,1.5,4.5,7,9,12.5,16,18,19.5,19.5,17,12,8,5,2,0,1,4.5,7.5,10,13,15.5,18,19.5,20,19,16.5,13.5,10,7,3,1,2,5,7,8.5,10.5,9.5,7,3,1,0.5,0,0,0.5,1],oil:[]}
 ];
@@ -192,7 +192,7 @@ function hAt(k,x,y){if(!N||UPB[k]<0)return 0;const a=AN[k],f=clamp((Math.cos(a)*
    track without any). RF is the ground those make: a height grid that holds the road at its height and lean out to the
    kerbs and falls away to the flat ground beyond. GH reads it like the terrain of a 3D map, so everything that follows
    the ground follows it too. A track with a 3D map takes its heights from that map instead. */
-const HMAX=20,BMAX=20,REDGE=HW+6,BNK=1.25,BPULL=900,OFFSL=.25;
+const HMAX=20,BMAX=20,REDGE=HW+6,BNK=1.25,BPULL=900,OFFSL=.25,FLY=1.5;
 let SET=[],RZ=null,RB=null,RF=null;
 const numsOf=(v,n,lo,hi)=>Array.from({length:n},(_,i)=>{const q=Array.isArray(v)?+v[i]:0;return isFinite(q)?clamp(q,lo,hi):0});
 /* One value per track point to one per track index, without overshooting between points (monotone cubic). */
@@ -508,7 +508,7 @@ function movePeer(car,dt){
  const target=car.target;if(!target)return;
  const blend=Math.min(1,dt*18);
  car.x+=(target.x-car.x)*blend;car.y+=(target.y-car.y)*blend;
- car.a+=wrap(target.a-car.a)*blend;car.h+=(target.h-car.h)*blend;
+ car.a+=wrap(target.a-car.a)*blend;car.h+=(target.h-car.h)*blend;if(RF)rise(car,dt);
  for(const key of ['vx','vy','dist','done','fin','finT','best'])car[key]=target[key];
  if(car.fin&&firstFin<0&&onlineRace.mode==='race')firstFin=raceT;
 }
@@ -604,37 +604,46 @@ function extraTop(c,u,vf,slope,push,road,dt){
  let p=push;for(let k=0;k<3;k++){const t=top*(1+c.xt)+p*dt;p=DRAG1*t+DRAG2*t*t+pull}
  return p-push+(go?XRATE*top:0)}
 
+/* Height of a car on a track with road heights. gz = its height, vz = its speed upwards, air = how far it is above the
+   ground. Where the ground drops away faster than the car falls (over a jump or a sharp crest) it flies until it lands.
+   Up to FLY units it still counts as touching the ground, as if on its springs. Returns how hard it landed, or 0. */
+function rise(c,dt){const g=GH(c.x,c.y),was=c.air||0;if(c.gz===undefined){c.gz=g;c.vz=c.air=0;return 0}
+ const v=(c.vz||0)-GSL*dt,z=c.gz+v*dt;if(z>g){c.gz=z;c.vz=v;c.air=z-g;return 0}
+ c.gz=g;c.vz=(g-GH(c.x-c.vx*dt,c.y-c.vy*dt))/dt;c.air=0;return was>FLY?Math.max(0,c.vz-v):0}
+const NOKEYS={gas:0,brake:0,steer:0};
 function phys(c,u,dt){
+ /* In the air the tyres do nothing: no engine, brakes, steering or grip until the car lands. */
+ const thr=u.gas,fly=!!RF&&c.air>FLY;if(fly)u=NOKEYS;
  const ca=Math.cos(c.a),sa=Math.sin(c.a);let vf=c.vx*ca+c.vy*sa,vr=-c.vx*sa+c.vy*ca;
  const n=near(c.x,c.y);let oil=false;for(const o of OIL)if((c.x-o.x)**2+(c.y-o.y)**2<o.r*o.r&&Math.abs((c.h||0)-(o.h||0))<8)oil=true;
- const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,hold=loose?loose.grip:1,drag=[DRAG1,4.3,6.57][surf];
+ const surf=n.d<HW+6?0:n.d<HW+28?1:2,loose=surf===0?roadAt(c,n.i):null,hold=loose?loose.grip:1,drag=fly?.1:[DRAG1,4.3,6.57][surf];
  if(c.human&&u.gas&&u.steer&&vf>90&&(c.slip===0||u.steer===c.sd)){c.sd=u.steer;c.slip=Math.min(1,c.slip+dt*1.5)}
  else c.slip=Math.max(0,c.slip-dt*(u.steer&&u.steer!==c.sd?2.78:u.gas?.96:1.91));
  /* Raised or banked road: gx,gy = slope of the ground. Banking that leans into the turn holds the tyres better, leaning
     away it holds them worse; the way the car slides (vr) tells which way it is turning. */
- let gx=0,gy=0,bk=1;if(RF){const q=RF.cs;gx=(GH(c.x+q,c.y)-GH(c.x-q,c.y))/(2*q);gy=(GH(c.x,c.y+q)-GH(c.x,c.y-q))/(2*q);if(surf<2){const lean=(sa*gx-ca*gy)*clamp(-vr/30,-1,1);bk=bankGrip(lean);
+ let gx=0,gy=0,bk=1;if(RF&&!fly){const q=RF.cs;gx=(GH(c.x+q,c.y)-GH(c.x-q,c.y))/(2*q);gy=(GH(c.x,c.y+q)-GH(c.x,c.y-q))/(2*q);if(surf<2){const lean=(sa*gx-ca*gy)*clamp(-vr/30,-1,1);bk=bankGrip(lean);
   /* Leaning into the turn, the slope itself also pulls the car round, which costs no speed. */
   if(lean>0)vr-=Math.sign(vr)*Math.min(Math.abs(vr),BPULL*lean*dt)}}
- const grip=(oil?.145:[3.33,2.05,7.7][surf]*hold)*(1-.85*c.slip)*bk;
- c.thr=u.gas;const push=568*c.pow*(surf===2?.75:1)*hold;let sx=gx,sy=gy;
+ const grip=(oil?.145:[3.33,2.05,7.7][surf]*hold)*(1-.85*c.slip)*bk*(fly?0:1);
+ c.thr=thr;const push=568*c.pow*(surf===2?.75:1)*hold;let sx=gx,sy=gy;
  if(HM&&surf===0){sx=(GH(c.x+HCS,c.y)-GH(c.x-HCS,c.y))/(2*HCS);sy=(GH(c.x,c.y+HCS)-GH(c.x,c.y-HCS))/(2*HCS)}
  const extra=extraTop(c,u,vf,ca*sx+sa*sy,push,surf===0,dt);if(u.gas)vf+=(push+extra)*dt;
  if(u.brake){if(vf>8)vf-=760*hold*dt;else vf=Math.max(vf-300*hold*dt,-150)}
  vf-=(vf*drag+vf*Math.abs(vf)*DRAG2)*dt;if(!u.gas&&!u.brake&&Math.abs(vf)<6)vf*=.9;
- const sp=Math.hypot(vf,vr);c.a+=u.steer*3.68*clamp(vf/90,-1,1)*(1-.3*Math.min(1,sp/380))*dt+c.sd*c.slip*c.slip*5.2*clamp(vf/220,0,1)*dt;
+ const sp=Math.hypot(vf,vr);c.a+=u.steer*3.68*clamp(vf/90,-1,1)*(1-.3*Math.min(1,sp/380))*dt+(fly?0:c.sd*c.slip*c.slip*5.2*clamp(vf/220,0,1)*dt);
  vr*=Math.exp(-grip/1.15*(.45+.55*Math.min(1,Math.abs(vr)/70))*dt);c.vx=ca*vf-sa*vr;c.vy=sa*vf+ca*vr;
  const cb=Math.cos(c.a),sb=Math.sin(c.a),rx=c.x-cb*9,ry=c.y-sb*9,ox=-sb*7,oy=cb*7,w1=[rx+ox,ry+oy],w2=[rx-ox,ry-oy];
- const slide=Math.abs(vr);c.skid=(slide>55||(u.brake&&vf>120))&&!oil;c.sq=oil||surf!==0||loose?0:Math.max(clamp((slide-45)/180,0,1),u.brake&&vf>120?.55:0);c.scr=(surf===1||loose)&&sp>40?clamp((slide+sp*.15)/220,0,1):0;
+ const slide=Math.abs(vr);c.skid=(slide>55||(u.brake&&vf>120))&&!oil&&!fly;c.sq=oil||fly||surf!==0||loose?0:Math.max(clamp((slide-45)/180,0,1),u.brake&&vf>120?.55:0);c.scr=(surf===1||loose)&&!fly&&sp>40?clamp((slide+sp*.15)/220,0,1):0;
  if(c.skid&&c.pw&&!(c.h>2)){sk.strokeStyle=surf===2?'rgba(70,45,15,.35)':loose?loose.skid:'rgba(12,12,12,.3)';sk.lineWidth=3;sk.beginPath();sk.moveTo(c.pw[0][0],c.pw[0][1]);sk.lineTo(w1[0],w1[1]);sk.moveTo(c.pw[1][0],c.pw[1][1]);sk.lineTo(w2[0],w2[1]);sk.stroke();gDirty=true;gMark(w1[0],w1[1]);gMark(w2[0],w2[1]);
   if((slide>110||c.slip>.4)&&rnd()<.3+c.slip*.4&&parts.length<260)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:(rnd()-.5)*30,vy:(rnd()-.5)*30,life:1,r:4,a:.45,col:surf===2?(TER?TERR[TER].dust:'#8a6a3a'):loose?loose.dust:'#d8d8d8'})}
- if(surf===2&&sp>70&&rnd()<.2&&parts.length<260)parts.push({x:rx,y:ry,h:c.gz||0,vx:-c.vx*.1,vy:-c.vy*.1,life:1,r:3,a:.6,col:TER?TERR[TER].dust:'#6b4a22'});
- if(loose&&sp>110&&rnd()<.12&&parts.length<200)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:-c.vx*.1,vy:-c.vy*.1,life:.8,r:3,a:.4,col:loose.dust});
+ if(surf===2&&!fly&&sp>70&&rnd()<.2&&parts.length<260)parts.push({x:rx,y:ry,h:c.gz||0,vx:-c.vx*.1,vy:-c.vy*.1,life:1,r:3,a:.6,col:TER?TERR[TER].dust:'#6b4a22'});
+ if(loose&&!fly&&sp>110&&rnd()<.12&&parts.length<200)parts.push({x:rx,y:ry,h:(c.h||0)+(c.gz||0),vx:-c.vx*.1,vy:-c.vy*.1,life:.8,r:3,a:.4,col:loose.dust});
   /* 3D map: gravity pulls the car down the slope it is on. */
  if(HM){const g1=GH(c.x+HCS,c.y)-GH(c.x-HCS,c.y),g2=GH(c.x,c.y+HCS)-GH(c.x,c.y-HCS);c.vx-=GSL*g1/(2*HCS)*dt;c.vy-=GSL*g2/(2*HCS)*dt}
  /* Road heights: uphill slows the car and downhill speeds it up. On the road the tyres hold it against the banking; on the
     grass it slides down whichever way the ground falls. A slope beside the road never pulls
     harder than OFFSL, or a car that ran off could not climb back up a steep bank. */
- else if(RF){const k=GSL*dt*(surf?Math.min(1,OFFSL/(Math.hypot(gx,gy)||1)):1);if(surf<2){const g=k*(ca*gx+sa*gy);c.vx-=g*ca;c.vy-=g*sa}else{c.vx-=k*gx;c.vy-=k*gy}}
+ else if(RF&&!fly){const k=GSL*dt*(surf?Math.min(1,OFFSL/(Math.hypot(gx,gy)||1)):1);if(surf<2){const g=k*(ca*gx+sa*gy);c.vx-=g*ca;c.vy-=g*sa}else{c.vx-=k*gx;c.vy-=k*gy}}
  c.pw=[w1,w2];const ox0=c.x,oy0=c.y;c.x+=c.vx*dt;c.y+=c.vy*dt;
  if(FLAGPOS)for(const f of FLAGPOS){if(Math.abs(c.x-f[2])>40||Math.abs(c.y-f[3])>40)continue;
   for(const o of[-9,9]){const ca2=Math.cos(c.a),sa2=Math.sin(c.a),px=c.x+ca2*o,py=c.y+sa2*o,dx=px-f[2],dy=py-f[3],d=Math.hypot(dx,dy);
@@ -653,7 +662,8 @@ function phys(c,u,dt){
  c.idx=i;c.dist+=d;
  /* Overpasses: a car on the raised road is held on the deck by its parapets; a car on any other road bounces off the
     sides of the ramps. Cars on different levels never touch (see collide). */
- c.up=UPB[i]>=0;c.h=hAt(i,c.x,c.y);c.gz=GH(c.x,c.y);
+ c.up=UPB[i]>=0;c.h=hAt(i,c.x,c.y);
+ if(!RF)c.gz=GH(c.x,c.y);else{const hit=rise(c,dt);if(hit>25){bump(c,hit*2);for(let k=0;k<6&&parts.length<260;k++)parts.push({x:c.x,y:c.y,h:(c.h||0)+c.gz,vx:(rnd()-.5)*70,vy:(rnd()-.5)*70,life:1,r:4,a:.4,col:loose?loose.dust:surf===2?(TER?TERR[TER].dust:'#8a6a3a'):'#c8c8c8'})}}
  const wall=(px,py,nx,ny,pen)=>{c.x+=nx*pen;c.y+=ny*pen;const vn=c.vx*nx+c.vy*ny;if(vn<0){c.vx-=1.5*vn*nx;c.vy-=1.5*vn*ny;c.vx*=.94;c.vy*=.94;bump(c,-vn)}};
  if(c.h>3){const q=S[i],nx=-Math.sin(AN[i]),ny=Math.cos(AN[i]),lat=nx*(c.x-q[0])+ny*(c.y-q[1]),lim=HW-9;if(Math.abs(lat)>lim){const sg=Math.sign(lat);wall(0,0,-nx*sg,-ny*sg,Math.abs(lat)-lim)}}
  else if(BRG){const r=near(c.x,c.y),e=ELV[r.i];if(e>6&&e<BH-.5&&cdist(r.i,i)>30&&r.d<HW+8&&r.d>.01){const q=S[r.i];wall(0,0,(c.x-q[0])/r.d,(c.y-q[1])/r.d,HW+8-r.d)}}
@@ -669,7 +679,7 @@ function phys(c,u,dt){
    c.done=done;if(c.done>=1&&c.human&&!c.fin)beep(660,.08,'square',.08);
    if(done>=cfg.laps&&!c.fin){c.fin=true;c.finT=raceT;if(firstFin<0)firstFin=raceT;if(c.human){beep(880,.15);setTimeout(()=>beep(1320,.25),150)}}}}
 }
-function collide(){if(onlineRace?.mode==='time')return;for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j];if(Math.abs((a.h||0)-(b.h||0))>10)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+function collide(){if(onlineRace?.mode==='time')return;for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j];if(Math.abs((a.h||0)+(a.air||0)-(b.h||0)-(b.air||0))>10)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
  if(d<22&&d>.01){const nx=dx/d,ny=dy/d,o=(22-d)/2;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
   if(rv<0){const J=-1.4*rv/2;a.vx-=J*nx;a.vy-=J*ny;b.vx+=J*nx;b.vy+=J*ny;a.a+=(rnd()-.5)*.08;b.a+=(rnd()-.5)*.08;bump(a,-rv)}}}}
 const standings=()=>cars.slice().sort((a,b)=>a.fin&&b.fin?a.finT-b.finT:a.fin?-1:b.fin?1:b.dist-a.dist);
@@ -967,7 +977,7 @@ function sync3D(){
   if(gFull||!ren.copyTextureToTexture){gFull=false;gTiles.clear();gc.drawImage(gbase,0,0);gc.drawImage(skid,0,0,gcan.width,gcan.height);gTex.needsUpdate=true}else gUpTiles()}
  const live=new Set();
  for(const c of cars){if(!c.m){c.m=carModel(c.look,c.paint,false);carsG.add(c.m)}live.add(c.m);
-  let cy=c.h||0,tp=0,rl=0;if(HM||RF){const q=onGround(c.x,c.y,c.a);cy+=q[0];tp=q[1];rl=q[2]}
+  let cy=c.h||0,tp=0,rl=0;if(HM||RF){const q=onGround(c.x,c.y,c.a);cy+=q[0];tp=q[1];rl=q[2];if(RF&&c.air>FLY){cy+=c.air;tp=clamp(Math.atan2(c.vz,Math.hypot(c.vx,c.vy)+60)*.7,-.35,.35);rl=0}}
   c.tp=(c.tp||0)+(tp-(c.tp||0))*.35;c.tr=(c.tr||0)+(rl-(c.tr||0))*.35;
   c.m.position.set(c.x,cy,c.y);c.m.rotation.order='YZX';c.m.rotation.y=-c.a;c.m.rotation.x=c.tr;
   {const k=c.idx|0,sl=c.up&&N?(ELV[(k+1)%N]-ELV[(k+N-1)%N])/(2*STEP):0;c.m.rotation.z=Math.atan(sl*Math.cos(c.a-AN[k]||0))+c.tp}
@@ -1361,8 +1371,8 @@ function render2D(){
  if(BRG){const sx=V2.ox*BR,sy=V2.oy*BR;cx.save();cx.setTransform(R,0,0,R,0,0);cx.drawImage(brg,sx,sy,W*BR,H*BR,0,0,W,H);cx.restore()}
  drawCars2D(cars.filter(c=>c.up))}
 function drawCars2D(list){
- for(const c of list){const h=c.h||0;cx.save();cx.translate(c.x+3+h*.45,c.y+5+h*.6);cx.rotate(c.a);cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.roundRect(-16,-8,32,16,6);cx.fill();cx.restore()}
- for(const c of list){const sc=1+(c.h||0)/110;cx.save();cx.translate(c.x,c.y);cx.rotate(c.a);cx.scale(sc,sc);cx.drawImage(c.spr,-20,-12,40,24);
+ for(const c of list){const h=(c.h||0)+(c.air>FLY?2*c.air:0);cx.save();cx.translate(c.x+3+h*.45,c.y+5+h*.6);cx.rotate(c.a);cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.roundRect(-16,-8,32,16,6);cx.fill();cx.restore()}
+ for(const c of list){const sc=1+((c.h||0)+(c.air>FLY?2*c.air:0))/110;cx.save();cx.translate(c.x,c.y);cx.rotate(c.a);cx.scale(sc,sc);cx.drawImage(c.spr,-20,-12,40,24);
   if(c.flT>0){const k=Math.min(1,c.flT/.24),L=(12+16*c.flS)*k+5;cx.translate(-16.5,4.5);cx.globalCompositeOperation='lighter';
    const gl=cx.createRadialGradient(-3,0,0,-3,0,11*k+3);gl.addColorStop(0,'rgba(255,170,60,.55)');gl.addColorStop(1,'rgba(255,90,0,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(-3,0,11*k+3,0,7);cx.fill();
    const fg=cx.createLinearGradient(0,0,-L,0);fg.addColorStop(0,'rgba(140,190,255,.95)');fg.addColorStop(.22,'rgba(255,245,170,.95)');fg.addColorStop(.6,'rgba(255,140,30,.85)');fg.addColorStop(1,'rgba(255,50,0,0)');
@@ -1850,11 +1860,11 @@ let resT=0;const resRO=new ResizeObserver(()=>{clearTimeout(resT);resT=setTimeou
 sizeUI();setRes();
 let last=performance.now(),accT=0,hudT=0;
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
- if(!paused){accT+=dt;while(accT>=1/120){for(const c of cars){c.ox=c.x;c.oy=c.y;c.oa=c.a}tick(1/120);accT-=1/120}}
+ if(!paused){accT+=dt;while(accT>=1/120){for(const c of cars){c.ox=c.x;c.oy=c.y;c.oa=c.a;c.oz=c.air||0}tick(1/120);accT-=1/120}}
  /* The physics runs 120 steps a second, but the screen refreshes at its own rate, so a frame can fall between two steps.
     Draw each car between its last two positions; without this the Follow camera shows the car jerking back and forth. */
  const al=paused?1:Math.min(1,accT*120),keep=[];
- for(const c of cars)if(c.ox!==undefined&&Math.hypot(c.x-c.ox,c.y-c.oy)<60){keep.push([c,c.x,c.y,c.a]);c.x=c.ox+(c.x-c.ox)*al;c.y=c.oy+(c.y-c.oy)*al;c.a=c.oa+wrap(c.a-c.oa)*al}
- render();for(const[c,x,y,a]of keep){c.x=x;c.y=y;c.a=a}engUpd();if((hudT+=dt)>.12){hudT=0;hud()}requestAnimationFrame(frame)}
+ for(const c of cars)if(c.ox!==undefined&&Math.hypot(c.x-c.ox,c.y-c.oy)<60){keep.push([c,c.x,c.y,c.a,c.air]);if(c.air)c.air=c.oz+(c.air-c.oz)*al;c.x=c.ox+(c.x-c.ox)*al;c.y=c.oy+(c.y-c.oy)*al;c.a=c.oa+wrap(c.a-c.oa)*al}
+ render();for(const[c,x,y,a,z]of keep){c.x=x;c.y=y;c.a=a;c.air=z}engUpd();if((hudT+=dt)>.12){hudT=0;hud()}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 }
