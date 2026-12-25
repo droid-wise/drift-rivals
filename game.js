@@ -206,8 +206,9 @@ function relief(tr){RZ=RB=RF=null;if(tr.map)return;const n=tr.ctrl.length,h=nums
   for(const c of[x.i,x.j])for(let t=-P-M;t<=P+M;t++){const k=((c+t)%N+N)%N,w=smooth(clamp((P+M-Math.abs(t))/M,0,1));RZ[k]+=(z-RZ[k])*w;RB[k]*=1-w}}
  reliefGrid()}
 /* Each grid cell takes its height from the nearest stretch of road, blended with a second stretch if one is near, and
-   with the flat ground as it gets further from the road. By the sea the land falls off faster, so the water stays flat. */
-function reliefGrid(){const sea=TER==='seaside',RM=sea?70:420,L0=sea?30:90,R=REDGE+RM,cs=Math.max(8,2*WS),mg=Math.ceil(420/cs),x0=-mg*cs,gw=Math.round(WW/cs)+1+2*mg,gh=Math.round(WH/cs)+1+2*mg,n=gw*gh;
+   with the flat ground as it gets further from the road. The land stays close to the road's own height beside it. By the
+   sea it does so for the first few metres and then drops to the shore, so the water stays flat. */
+function reliefGrid(){const sea=TER==='seaside',RM=sea?BEACH-REDGE-4:800,L0=400,R=REDGE+RM,cs=Math.max(8,2*WS),mg=Math.ceil((sea?420:RM+80)/cs),x0=-mg*cs,gw=Math.round(WW/cs)+1+2*mg,gh=Math.round(WH/cs)+1+2*mg,n=gw*gh;
  const d=new Float32Array(n),D1=new Float32Array(n).fill(1e12),D2=new Float32Array(n).fill(1e12),I1=new Int32Array(n).fill(-1),I2=new Int32Array(n).fill(-1);
  const rows=(i,f)=>{const[x,y]=S[i];for(let j=Math.max(0,Math.ceil((y-R-x0)/cs)),j1=Math.min(gh-1,Math.floor((y+R-x0)/cs));j<=j1;j++){const dy=x0+j*cs-y;f(j,dy,Math.sqrt(Math.max(0,R*R-dy*dy)),x)}};
  const cols=(x,lo,hi,j,f)=>{for(let q=Math.max(0,Math.ceil((x+lo-x0)/cs)),q1=Math.min(gw-1,Math.floor((x+hi-x0)/cs));q<=q1;q++)f(j*gw+q,x0+q*cs-x)};
@@ -217,12 +218,12 @@ function reliefGrid(){const sea=TER==='seaside',RM=sea?70:420,L0=sea?30:90,R=RED
   cols(x,lo,hi,j,(k,dx)=>{const e=dx*dx+dy*dy;if(e<D2[k]&&Math.abs(c*dx+s*dy)<=STEP*.6*(1+Math.sqrt(e)/150)&&cdist(i,I1[k])>6){D2[k]=e;I2[k]=i}})})}
  const val=(i,x,y)=>{const c=Math.cos(AN[i]),s=Math.sin(AN[i]),dx=x-S[i][0],dy=y-S[i][1],f=clamp((c*dx+s*dy)/STEP,-1,1),k=(i+(f<0?-1:1)+N)%N,u=Math.abs(f);
   return RZ[i]+(RZ[k]-RZ[i])*u-(RB[i]+(RB[k]-RB[i])*u)*clamp(c*dy-s*dx,-REDGE,REDGE)};
- const wt=(e,h)=>{const u=1-e/RM;return u<=0?0:(u*Math.max(L0,.9*Math.abs(h))/e)**2};
+ const wt=e=>{const u=1-e/RM;if(u<=0)return 0;if(!sea)return(u*L0/e)**2;const s=smooth(Math.min(1,u*RM/(RM-30)));return s>=1?1e6/(e*e):s/(1-s)};
  for(let k=0;k<n;k++){if(I1[k]<0)continue;const x=x0+k%gw*cs,y=x0+Math.floor(k/gw)*cs,d1=Math.sqrt(D1[k]),d2=Math.sqrt(D2[k]),h1=val(I1[k],x,y),two=I2[k]>=0,h2=two?val(I2[k],x,y):0;
   if(d1<=REDGE){if(two&&d2<REDGE){const a=(REDGE+1-d1)**2,b=(REDGE+1-d2)**2;d[k]=(a*h1+b*h2)/(a+b)}else d[k]=h1}
-  else{const a=wt(d1-REDGE,h1),b=two?wt(d2-REDGE,h2):0;d[k]=(a*h1+b*h2)/(a+b+1)}}
+  else{const a=wt(d1-REDGE),b=two?wt(d2-REDGE):0;d[k]=(a*h1+b*h2)/(a+b+1)}}
  /* Smooth the ground beside the road, never the road itself. */
- for(let r=0;r<2;r++){const o=d.slice();for(let j=1;j<gh-1;j++)for(let q=1;q<gw-1;q++){const k=j*gw+q;if(I1[k]<0||D1[k]<=REDGE*REDGE)continue;d[k]=(o[k]*4+(o[k-1]+o[k+1]+o[k-gw]+o[k+gw])*2+o[k-gw-1]+o[k-gw+1]+o[k+gw-1]+o[k+gw+1])/16}}
+ for(let r=0;r<(sea?2:16);r++){const o=d.slice();for(let j=1;j<gh-1;j++)for(let q=1;q<gw-1;q++){const k=j*gw+q;if(I1[k]<0||D1[k]<=REDGE*REDGE)continue;d[k]=(o[k]*4+(o[k-1]+o[k+1]+o[k-gw]+o[k+gw])*2+o[k-gw-1]+o[k-gw+1]+o[k+gw-1]+o[k+gw+1])/16}}
  let hi=0;for(let k=0;k<n;k++){const q=k%gw-mg,j=Math.floor(k/gw)-mg;if(d[k]<0&&(q<0||j<0||q*cs>WW||j*cs>WH))d[k]=0;if(d[k]>hi)hi=d[k]}
  RF={x0,gw,gh,cs,mg,d,hi}}
 /* What banking does to the tyres in a turn: q = how steeply the road falls towards the inside of the turn (negative if it
