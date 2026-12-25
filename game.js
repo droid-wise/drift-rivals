@@ -1366,7 +1366,27 @@ function drawCars2D(list){
    const fg=cx.createLinearGradient(0,0,-L,0);fg.addColorStop(0,'rgba(140,190,255,.95)');fg.addColorStop(.22,'rgba(255,245,170,.95)');fg.addColorStop(.6,'rgba(255,140,30,.85)');fg.addColorStop(1,'rgba(255,50,0,0)');
    cx.fillStyle=fg;cx.beginPath();cx.moveTo(0,-2.2);cx.quadraticCurveTo(-L*.45,-4.5*k-2,-L,(Math.random()-.5)*2);cx.quadraticCurveTo(-L*.45,4.5*k+2,0,2.2);cx.closePath();cx.fill();cx.globalCompositeOperation='source-over'}
   cx.restore();if(c.human)wtxt('P'+c.human,c.x,c.y,20,10,c.human===1?'#ff6a5a':'#5aa0ff')}}
-function hudOverlay(){lapTimerHUD();
+/* Speedometer in the bottom left corner, one dial per human player. KMH turns world units per second into km/h: a car is
+   32 units long, so one unit is about 14 cm and the flat-road top speed comes to about 220. The part of the scale above
+   that is yellow, and so is the number when the car carries some of the extra top speed (see extraTop). A dial turns
+   faint while a player's car is behind it, which happens on tracks that run through the corner of the screen. */
+const KMH=.5,SPMAX=240,SPTOP=220;
+function speedoHUD(){if(state!=='race'&&state!=='done'&&state!=='count')return;const r=58,cy=H-12-r;let x=12+r;
+ const at=[];for(const c of cars)if(c.human){const q=ON3D&&cfg.view?proj(c.x,c.y,(c.h||0)+(c.gz||0)):[c.x-V2.ox,c.y-V2.oy];if(q)at.push(q)}
+ const an=v=>Math.PI*(.75+1.5*Math.min(v,SPMAX)/SPMAX);
+ for(const c of cars){if(!c.human)continue;const v=Math.hypot(c.vx,c.vy)*KMH;
+  const dim=at.some(q=>Math.hypot(q[0]-x,q[1]-cy)<r+20)?.35:1;
+  cx.save();cx.globalAlpha=dim;cx.translate(x,cy);cx.fillStyle='rgba(0,0,0,.55)';cx.beginPath();cx.arc(0,0,r,0,7);cx.fill();
+  cx.lineWidth=3;cx.strokeStyle='#e9ecf8';cx.beginPath();cx.arc(0,0,r-5,an(0),an(SPTOP));cx.stroke();
+  cx.strokeStyle='#ffd23f';cx.beginPath();cx.arc(0,0,r-5,an(SPTOP),an(SPMAX));cx.stroke();
+  for(let s=0;s<=SPMAX;s+=20){const a=an(s),k=Math.cos(a),q=Math.sin(a),l=s%40?6:11;cx.lineWidth=s%40?1.5:2.5;cx.strokeStyle=s<SPTOP?'#e9ecf8':'#ffd23f';
+   cx.beginPath();cx.moveTo(k*(r-5),q*(r-5));cx.lineTo(k*(r-5-l),q*(r-5-l));cx.stroke()}
+  const a=an(v);cx.lineCap='round';cx.lineWidth=4;cx.strokeStyle='#ff4d3a';cx.beginPath();cx.moveTo(-Math.cos(a)*8,-Math.sin(a)*8);cx.lineTo(Math.cos(a)*(r-14),Math.sin(a)*(r-14));cx.stroke();
+  cx.fillStyle='#e9ecf8';cx.beginPath();cx.arc(0,0,5,0,7);cx.fill();cx.restore();
+  cx.globalAlpha=dim;txt(String(Math.round(v)),x,cy+35,16,c.xt>0?'#ffd23f':'#fff');txt('KM/H',x,cy+49,8,'#c5cbe6');
+  if(cfg.p>1)txt('P'+c.human,x,cy-16,10,c.human===1?'#ff6a5a':'#5aa0ff');
+  cx.globalAlpha=1;x+=2*r+10}}
+function hudOverlay(){lapTimerHUD();speedoHUD();
  for(const c of cars)if(c.human&&c.recMsg>0&&!c.miss)txt((cfg.p>1?'P'+c.human+': ':'')+'NEW LAP RECORD!',W/2,c.human===1?110:140,15,'#ffd23f');
  for(const c of cars)if(c.human&&c.miss>0)txt((cfg.p>1?'P'+c.human+': ':'')+'MISSED CHECKPOINT (FLASHING FLAGS) - LAP NOT COUNTED',W/2,c.human===1?110:140,15,'#5fa0ff');
  if(state==='menu'){cx.fillStyle='rgba(6,8,20,.55)';cx.fillRect(0,300,W,200);txt("DRIFT RIVALS",W/2,385,46,'#ffd23f');
