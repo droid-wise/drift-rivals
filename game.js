@@ -269,8 +269,8 @@ let TER=null,PROPS=[];
    the cornering, braking and acceleration of asphalt on the road itself; kerbs, verge and oil are the same on every surface. Unlike the terrain
    it changes lap times, so changing it clears a track's records. */
 const ROADS={
- gravel:{grip:.9,base:'#94836a',cols:['#7d6d56','#ab9a7f','#6f614d'],line:'rgba(255,255,255,.16)',mark:'rgba(255,255,255,.6)',skid:'rgba(62,46,26,.32)',dust:'#b8a684'},
- snow:{grip:.6,base:'#e4ebf2',cols:['#d3dde8','#f6f9fc','#c8d5e3'],line:'rgba(70,100,140,.3)',mark:'rgba(50,75,115,.6)',skid:'rgba(80,105,140,.34)',dust:'#ffffff'}};
+ gravel:{grip:.75,base:'#94836a',cols:['#7d6d56','#ab9a7f','#6f614d'],line:'rgba(255,255,255,.16)',mark:'rgba(255,255,255,.6)',skid:'rgba(62,46,26,.32)',dust:'#b8a684'},
+ snow:{grip:.5,base:'#e4ebf2',cols:['#d3dde8','#f6f9fc','#c8d5e3'],line:'rgba(70,100,140,.3)',mark:'rgba(50,75,115,.6)',skid:'rgba(80,105,140,.34)',dust:'#ffffff'}};
 let SEG=[],SRF=[];
 const roadOf=v=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(ROADS,v)?v:'';
 const roadsOf=(v,n)=>Array.from({length:n},(_,i)=>roadOf(Array.isArray(v)?v[i]:''));
