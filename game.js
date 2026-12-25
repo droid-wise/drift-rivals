@@ -192,7 +192,7 @@ function hAt(k,x,y){if(!N||UPB[k]<0)return 0;const a=AN[k],f=clamp((Math.cos(a)*
    track without any). RF is the ground those make: a height grid that holds the road at its height and lean out to the
    kerbs and falls away to the flat ground beyond. GH reads it like the terrain of a 3D map, so everything that follows
    the ground follows it too. A track with a 3D map takes its heights from that map instead. */
-const HMAX=20,BMAX=20,REDGE=HW+6,BNK=1.25,BPULL=900;
+const HMAX=20,BMAX=20,REDGE=HW+6,BNK=1.25,BPULL=900,OFFSL=.25;
 let SET=[],RZ=null,RB=null,RF=null;
 const numsOf=(v,n,lo,hi)=>Array.from({length:n},(_,i)=>{const q=Array.isArray(v)?+v[i]:0;return isFinite(q)?clamp(q,lo,hi):0});
 /* One value per track point to one per track index, without overshooting between points (monotone cubic). */
@@ -631,8 +631,9 @@ function phys(c,u,dt){
   /* 3D map: gravity pulls the car down the slope it is on. */
  if(HM){const g1=GH(c.x+HCS,c.y)-GH(c.x-HCS,c.y),g2=GH(c.x,c.y+HCS)-GH(c.x,c.y-HCS);c.vx-=GSL*g1/(2*HCS)*dt;c.vy-=GSL*g2/(2*HCS)*dt}
  /* Road heights: uphill slows the car and downhill speeds it up. On the road the tyres hold it against the banking; on the
-    grass it slides down whichever way the ground falls. */
- else if(RF){if(surf<2){const g=GSL*(ca*gx+sa*gy)*dt;c.vx-=g*ca;c.vy-=g*sa}else{c.vx-=GSL*gx*dt;c.vy-=GSL*gy*dt}}
+    grass it slides down whichever way the ground falls. A slope beside the road never pulls
+    harder than OFFSL, or a car that ran off could not climb back up a steep bank. */
+ else if(RF){const k=GSL*dt*(surf?Math.min(1,OFFSL/(Math.hypot(gx,gy)||1)):1);if(surf<2){const g=k*(ca*gx+sa*gy);c.vx-=g*ca;c.vy-=g*sa}else{c.vx-=k*gx;c.vy-=k*gy}}
  c.pw=[w1,w2];const ox0=c.x,oy0=c.y;c.x+=c.vx*dt;c.y+=c.vy*dt;
  if(FLAGPOS)for(const f of FLAGPOS){if(Math.abs(c.x-f[2])>40||Math.abs(c.y-f[3])>40)continue;
   for(const o of[-9,9]){const ca2=Math.cos(c.a),sa2=Math.sin(c.a),px=c.x+ca2*o,py=c.y+sa2*o,dx=px-f[2],dy=py-f[3],d=Math.hypot(dx,dy);
